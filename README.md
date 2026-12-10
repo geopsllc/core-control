@@ -55,7 +55,7 @@ The end result is that your node will start syncing from 0.
 - removed the plugin manager (round-monitor, rocket-boot) and 'restart safe'
 - system update now matches sysup 0.4 (unattended full-upgrade, dpkg recovery, 6h package-list cache, 'force', reboot notice)
 - all apt calls are non-interactive and wait for the dpkg lock (e.g. unattended-upgrades on a fresh server)
-- system info: OS name from /etc/os-release; no empty MHz on VMs
+- system info: OS name from /etc/os-release; no empty MHz on VMs; no crash on CPUs without socket/core counts (ARM)
 - removed unused global grunt-cli and pnpm; all global npm tools installed in one call
 
 ### 4.0

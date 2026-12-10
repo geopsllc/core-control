@@ -406,11 +406,15 @@ config_reset () {
 
 sysinfo () {
 
+  # Some CPUs (e.g. ARM, containers) don't report sockets/cores: fall back to nproc.
   local sockets="$(lscpu | grep "Socket(s):" | head -n1 | awk '{ printf $2 }')"
-  local cps="$(lscpu | grep "Core(s) per socket:" | awk '{ printf $4 }')"
-  local tpc="$(lscpu | grep "Thread(s) per core:" | awk '{ printf $4 }')"
+  local cps="$(lscpu | grep "Core(s) per socket:" | head -n1 | awk '{ printf $4 }')"
+  local tpc="$(lscpu | grep "Thread(s) per core:" | head -n1 | awk '{ printf $4 }')"
+  [[ "$sockets" =~ ^[0-9]+$ ]] || sockets=1
+  [[ "$tpc" =~ ^[0-9]+$ ]] || tpc=1
+  [[ "$cps" =~ ^[0-9]+$ ]] || cps=$(( $(nproc) / sockets / tpc ))
   local os="$(. /etc/os-release && echo "$PRETTY_NAME ")"
-  local cpu="$(lscpu | grep "Model name" | awk '{ for (i=3;i<=NF;++i) printf $i " " }')"
+  local cpu="$(lscpu | grep "Model name" | head -n1 | awk '{ for (i=3;i<=NF;++i) printf $i " " }')"
   local mhz="$(lscpu | grep "CPU MHz:" | awk '{ printf $3 }' | cut -f1 -d".")"
   local maxmhz="$(lscpu | grep "CPU max MHz:" | awk '{ printf $4 }' | cut -f1 -d".")"
   local hn="$(hostname --fqdn)"
