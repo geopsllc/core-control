@@ -356,17 +356,6 @@ update () {
   rm -rf node_modules > /dev/null 2>&1
   yarn setup > /dev/null 2>&1
 
-  local fstatus=$(pm2status "${name}-forger" | awk '{print $4}')
-  local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
-
-  if [ "$rstatus" = "online" ]; then
-    pm2 restart ${name}-relay > /dev/null 2>&1
-  fi
-
-  if [ "$fstatus" = "online" ]; then
-    pm2 restart ${name}-forger > /dev/null 2>&1
-  fi
-
 }
 
 remove () {

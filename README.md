@@ -30,6 +30,8 @@ This is a Streamlined CLI-Based Core v3 Management Tool.
 - For start/restart/stop/status/logs you can skip the 'all' argument as it's the default.
 - For install/remove you can skip the 'core' argument as it's the default.
 - For update you can skip the 'check' argument as it's the default.
+- 'update core' never restarts Core: restart it yourself with 'ccontrol restart' (or 'pm2 update' after a Node.js switch)
+when the timing suits your forger.
 - For system you can skip the 'info' argument as it's the default.
 - 'system update' is the same unattended upgrade as [sysup](https://github.com/geopsllc/sysup): no prompts, existing config
 files kept, interrupted dpkg runs recovered, apt colors and progress bar in a terminal, and a note at the end if a reboot is needed. It skips refreshing the package lists
@@ -50,6 +52,7 @@ The end result is that your node will start syncing from 0.
 
 ### 4.1
 - updated nodejs to v24 (Core 3.14+); 'update core' moves existing nodes to v24 before rebuilding
+- 'update core' no longer restarts Core; it tells you to restart it when ready
 - fixed dependency install on Ubuntu 22.04/24.04 (python -> python3, non-interactive apt)
 - removed the plugin manager (round-monitor, rocket-boot) and 'restart safe'
 - system update now matches sysup 0.4 (unattended full-upgrade, dpkg recovery, 6h package-list cache, 'force', reboot notice)
