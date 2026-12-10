@@ -19,8 +19,16 @@ main () {
 
   if [[ ( "$1" = "install" ) && ( "$2" = "core" || -z "$2" ) && ( -z "$3" ) ]]; then
 
-    if [[ -d $data || -d $core ]]; then
-      echo -e "\n${red}Core already installed. Please remove first.${nc}\n"
+    if [[ -d $data ]] || command -v mainsail > /dev/null 2>&1; then
+      echo -e "\n${red}Mainsail already installed. Please remove first.${nc}\n"
+      exit 1
+    fi
+
+    local os_id=$(. /etc/os-release && echo "$ID")
+    local os_ver=$(. /etc/os-release && echo "${VERSION_ID%%.*}")
+
+    if [[ "$os_id" != "ubuntu" || "$os_ver" -lt 22 ]]; then
+      echo -e "\n${red}Mainsail needs Ubuntu 22.04 or newer.${nc}\n"
       exit 1
     fi
 
@@ -28,118 +36,71 @@ main () {
     sudo -v
     apt_get update > /dev/null 2>&1
 
-    install_deps & spin "Installing Dependencies"
+    install_deps & spin "Installing Dependencies" || exit 1
     secure & spin "Securing System"
-    install_db & spin "Installing Database"
-    install_core & spin "Setting up Core" "\n"
+    install_core & spin "Setting up Mainsail" "\n" || exit 1
+
+    echo -e "${cyan}For a validator, set its BIP39 mnemonic with '${nc}ccontrol secret set${cyan}'. Then run '${nc}ccontrol start${cyan}'.${nc}"
+    echo -e "${cyan}Log out and back in to get the ccontrol, mainsail and pm2 commands in your shell.${nc}\n"
 
   elif [[ ( "$1" = "update" ) && ( "$2" = "core" ) && ( -z "$3" ) ]]; then
 
-    if [[ ! -d $data || ! -d $core ]]; then
-      echo -e "\n${red}Core not installed. Please install first.${nc}\n"
+    if ! installed; then
+      echo -e "\n${red}Mainsail not installed. Please install first.${nc}\n"
       exit 1
     fi
 
     npm_check
 
-    if [ "$up2date" = "yes" ]; then
+    if [[ "$up2date" = "yes" && "$(node_major)" = "$node_version" ]]; then
       echo -e "Already up-to-date."
       exit 1
     fi
 
     sysinfo
+    sudo -v
 
     if [ "$(node_major)" != "$node_version" ]; then
-      sudo -v
-      node_setup & spin "Updating Node.js to v$node_version"
+      node_changed="yes"
+      node_setup & spin "Updating Node.js to v$node_version" || exit 1
     fi
 
-    update & spin "Updating Core" "\n"
+    update & spin "Updating Mainsail" "\n" || exit 1
 
   elif [[ ( "$1" = "remove" ) && ( "$2" = "core" || -z "$2" ) && ( -z "$3" ) ]]; then
 
-    if [[ ! -d $data && ! -d $core ]]; then
-      echo -e "\n${red}Core not installed.${nc}\n"
+    if [[ ! -d $data ]] && ! command -v mainsail > /dev/null 2>&1; then
+      echo -e "\n${red}Mainsail not installed.${nc}\n"
       exit 1
     fi
 
     sysinfo
     sudo -v
-    remove & spin "Removing Core" "\n"
+    remove & spin "Removing Mainsail" "\n"
 
   elif [[ ( "$1" = "config" ) && ( "$2" = "reset"  ) && ( -z "$3" ) ]]; then
 
-    if [[ ! -d $data || ! -d $core ]]; then
-      echo -e "\n${red}Core not installed. Please install first.${nc}\n"
+    if ! installed; then
+      echo -e "\n${red}Mainsail not installed. Please install first.${nc}\n"
       exit 1
     fi
 
-    config_reset &
+    echo
+    config_reset & spin "Stopping Mainsail and replacing configs with defaults" "\n" || exit 1
+    echo -e "${red}Set your validator mnemonic again if this node is a validator.${nc}\n"
 
-    sleep 1
-    echo -e "\n${cyan}Processes Stopped...${nc}"
-    sleep 1
-    echo -e "${cyan}Configs Replaced with Defaults...${nc}"
-    sleep 1
-    echo -e "${green}All Done!${nc}\n"
+  elif [[ ( "$1" = "start" || "$1" = "restart" || "$1" = "stop" || "$1" = "status" ) && ( -z "$2" ) ]]; then
 
-  elif [[ ( "$1" = "start" ) && ( "$2" = "relay" || "$2" = "forger" || "$2" = "all" || -z "$2" ) && ( -z "$3" ) ]]; then
-
-    if [[ ! -d $data || ! -d $core ]]; then
-      echo -e "\n${red}Core not installed. Please install first.${nc}\n"
+    if ! installed; then
+      echo -e "\n${red}Mainsail not installed. Please install first.${nc}\n"
       exit 1
     fi
 
-    if [ -z "$2" ]; then
-      set -- "$1" "all"
+    $1
+
+    if [ "$1" != "status" ]; then
+      echo -e "\n${green}All Done!${nc}\n"
     fi
-
-    start $2
-
-    echo -e "\n${green}All Done!${nc}\n"
-
-  elif [[ ( "$1" = "restart" ) && ( "$2" = "relay" || "$2" = "forger" || "$2" = "all" || -z "$2" ) && ( -z "$3" ) ]]; then
-
-    if [[ ! -d $data || ! -d $core ]]; then
-      echo -e "\n${red}Core not installed. Please install first.${nc}\n"
-      exit 1
-    fi
-
-    if [ -z "$2" ]; then
-      set -- "$1" "all"
-    fi
-
-    restart $2
-
-    echo -e "\n${green}All Done!${nc}\n"
-
-  elif [[ ( "$1" = "stop" ) && ( "$2" = "relay" || "$2" = "forger" || "$2" = "all" || -z "$2" ) && ( -z "$3" ) ]]; then
-
-    if [[ ! -d $data || ! -d $core ]]; then
-      echo -e "\n${red}Core not installed. Please install first.${nc}\n"
-      exit 1
-    fi
-
-    if [ -z "$2" ]; then
-      set -- "$1" "all"
-    fi
-
-    stop $2
-
-    echo -e "\n${green}All Done!${nc}\n"
-
-  elif [[ ( "$1" = "status" ) && ( "$2" = "relay" || "$2" = "forger" || "$2" = "all" || -z "$2" ) && ( -z "$3" ) ]]; then
-
-    if [[ ! -d $data || ! -d $core ]]; then
-      echo -e "\n${red}Core not installed. Please install first.${nc}\n"
-      exit 1
-    fi
-
-    if [ -z "$2" ]; then
-      set -- "$1" "all"
-    fi
-
-    status $2
 
   elif [[ ( "$1" = "system" ) && ( "$2" = "info" || -z "$2" ) && ( -z "$3" ) ]]; then
 
@@ -151,30 +112,26 @@ main () {
     sudo -v
     sysupdate $3
 
-  elif [[ ( "$1" = "logs" ) && ( "$2" = "relay" || "$2" = "forger" || "$2" = "all" || -z "$2" ) && ( -z "$3" ) ]]; then
+  elif [[ ( "$1" = "logs" ) && ( -z "$2" ) ]]; then
 
-    if [ -z "$2" ]; then
-      set -- "$1" "all"
-    fi
+    logs
 
-    logs $2
+  elif [[ ( "$1" = "secret" ) && ( ( "$2" = "set" && ! -z "${14}" && -z "${15}" ) || ( "$2" = "set" && ! -z "${26}" && -z "${27}" ) || ( "$2" = "clear" && -z "$3" ) ) ]]; then
 
- elif [[ ( "$1" = "secret" ) && ( ( "$2" = "set" && ! -z "${14}" && -z "${15}" ) || ( "$2" = "set" && ! -z "${26}" && -z "${27}" ) || ( "$2" = "clear" && -z "$3" ) ) ]]; then
-
-    if [[ ! -d $data || ! -d $core ]]; then
-      echo -e "\n${red}Core not installed. Please install first.${nc}\n"
+    if ! installed; then
+      echo -e "\n${red}Mainsail not installed. Please install first.${nc}\n"
       exit 1
     fi
 
-    if [[ "$2" = "set" && -z "${15}" ]]; then
-      secret_set12 $3 $4 $5 $6 $7 $8 $9 ${10} ${11} ${12} ${13} ${14}
-    elif [[ "$2" = "set" && -z "${27}" ]]; then
-      secret_set24 $3 $4 $5 $6 $7 $8 $9 ${10} ${11} ${12} ${13} ${14} ${15} ${16} ${17} ${18} ${19} ${20} ${21} ${22} ${23} ${24} ${25} ${26}
+    if [ "$2" = "set" ]; then
+      shift 2
+      secret_set "$@"
     else
       secret_clear
     fi
 
-    echo -e "\n${green}All Done!${nc}\n"
+    echo -e "\n${green}All Done!${nc}"
+    echo -e "${red}Restart Mainsail for the change to take effect.${nc}\n"
 
   elif [[ ( "$1" = "update" ) && ( "$2" = "self" ) && ( -z "$3" ) ]]; then
 
@@ -190,11 +147,12 @@ main () {
 
     update_info
 
-  elif [[ ( "$1" = "rollback" ) && ( ! -z "$2" ) && ( -z "$3" ) ]]; then
-
-    rollback $2
-
   elif [[ ( "$1" = "database" ) && ( "$2" = "clear" ) && ( -z "$3" ) ]]; then
+
+    if ! installed; then
+      echo -e "\n${red}Mainsail not installed. Please install first.${nc}\n"
+      exit 1
+    fi
 
     db_clear
 
@@ -205,8 +163,6 @@ main () {
     wrong_arguments
 
   fi
-
-  trap cleanup SIGINT SIGTERM SIGKILL
 
 }
 

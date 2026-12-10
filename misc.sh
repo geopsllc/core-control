@@ -10,6 +10,12 @@ magenta='\033[0;35m'
 cyan='\033[0;36m'
 nc='\033[0m'
 
+# pnpm, and the mainsail and pm2 it installs, live in ~/.pnpm
+export PNPM_HOME="$HOME/.pnpm"
+if [[ ":$PATH:" != *":$PNPM_HOME/bin:"* ]]; then
+  export PATH="$PATH:$PNPM_HOME/bin"
+fi
+
 als="$(cat $HOME/.bashrc | grep ccontrol)"
 ccc="$(cat $HOME/.bashrc | grep cccomp)"
 
@@ -19,9 +25,4 @@ fi
 
 if [ -z "$ccc" ]; then
   echo "source $PWD/cccomp.bash" >> $HOME/.bashrc
-fi
-
-if [ -f "$core/core/package.json" ]; then
-  corever=$(cat $core/core/package.json | jq -r '.version')
-  npmver=$(npm view $repo/$package version)
 fi

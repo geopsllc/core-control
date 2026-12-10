@@ -1,52 +1,62 @@
-# Core v3 Management Tool - Ark Mainnet
+# Mainsail Management Tool - Mainsail Testnet
 
 ## Installation
 
 ```sh
-git clone https://github.com/geopsllc/core-control
+git clone https://github.com/geopsllc/core-control -b ark-ms-test
 cd core-control
 ./ccontrol.sh arg1 [arg2]
 ```
 
 | arg1 | arg2 | Description |
 | --- | --- | --- |
-| `install` | `core` | Install Core |
-| `update` | `core`/`self`/`check` | Update Core / Core-Control / Check |
-| `remove` | `core`/`self` | Remove Core / Core-Control |
-| `secret` | `set`/`clear` | Delegate Secret Set / Clear |
-| `start` | `relay`/`forger`/`all` | Start Core Services |
-| `restart` | `relay`/`forger`/`all` | Restart Core Services |
-| `stop` | `relay`/`forger`/`all` | Stop Core Services |
-| `status` | `relay`/`forger`/`all` | Show Core Services Status |
-| `logs` | `relay`/`forger`/`all` | Show Core Logs |
+| `install` | `core` | Install Mainsail |
+| `update` | `core`/`self`/`check` | Update Mainsail / Core-Control / Check |
+| `remove` | `core`/`self` | Remove Mainsail / Core-Control |
+| `secret` | `set`/`clear` | Validator Secret Set / Clear |
+| `start` | | Start Mainsail |
+| `restart` | | Restart Mainsail |
+| `stop` | | Stop Mainsail |
+| `status` | | Show Mainsail Status |
+| `logs` | | Show Mainsail Logs |
 | `system` | `info`/`update [force]` | System Info / Update |
 | `config` | `reset` | Reset Config Files to Defaults |
 | `database` | `clear` | Clear the Database |
-| `rollback` | | Rollback to Specified Height |
 
 ## General
-This is a Streamlined CLI-Based Core v3 Management Tool. 
-- Installs fail2ban for ssh, and ufw allowing only ssh and the cores ports.
-- For start/restart/stop/status/logs you can skip the 'all' argument as it's the default.
+This is a Streamlined CLI-Based Mainsail Management Tool for the Mainsail testnet.
+- Installs Mainsail the standard way (as ArkEcosystem's install-testnet.sh): the pre-built `@mainsail/core` package from the
+`rc` channel, installed globally with pnpm, plus the testnet config and snapshot from ArkEcosystem/mainsail-network-config.
+- Node.js is managed with `n`, so you can switch versions with `sudo n <version>`; `update core` moves it to the version in
+project.conf and reinstalls Mainsail so its native modules match.
+- Requires Ubuntu 22.04 or newer.
+- Installs fail2ban for ssh, and ufw allowing only ssh, P2P (4000), the transaction pool API (4007) and the EVM API (4008).
+- Mainsail runs as one pm2 process named `mainsail`; there is no separate relay and forger.
 - For install/remove you can skip the 'core' argument as it's the default.
 - For update you can skip the 'check' argument as it's the default.
 - For system you can skip the 'info' argument as it's the default.
 - 'system update' is the same unattended upgrade as [sysup](https://github.com/geopsllc/sysup): no prompts, existing config
-files kept, interrupted dpkg runs recovered, apt colors and progress bar in a terminal, and a note at the end if a reboot is needed. It skips refreshing the package lists
-if that happened in the last 6 hours; 'system update force' always refreshes them.
-- When setting a delegate secret just type your secret after the 'set' argument without quotes.
-- When doing a rollback just type the desired height after the 'rollback' argument.
-- Rollback will stop the running processes, do the rollback and start the processes that were online.
+files kept, interrupted dpkg runs recovered, apt colors and progress bar in a terminal, and a note at the end if a reboot is
+needed. It skips refreshing the package lists if that happened in the last 6 hours; 'system update force' always refreshes them.
+- The validator secret is your validator's BIP39 mnemonic (12 or 24 words), not your wallet passphrase. Type it after the 'set'
+argument without quotes. Leave it unset for a relay-only node. Restart Mainsail after changing it.
 - The script adds an alias named 'ccontrol' on first run. On your next shell login you'll be able to call the script from anywhere
 using: ccontrol arg1 [arg2]. It also has autocomplete functionality for all possible arguments.
-- Using the 'config reset' arguments will stop the core processes, delete your existing configs and replace them with the defaults.
-If you're running a forger and/or have custom settings, you should add them again.
-- Using the 'database clear' arguments will stop the core processes, wipe the database clean, and start the processes that were online before.
-The end result is that your node will start syncing from 0.
-- On first run the tool exposes the core-cli with the project name, e.g. ark for project Ark. It will be accessible after logout.
+- Using the 'config reset' arguments will stop Mainsail, delete your existing configs and publish the testnet defaults again.
+If you're running a validator and/or have custom settings, you should add them again.
+- Using the 'database clear' arguments will stop Mainsail, wipe its chain data, and start it again if it was online.
+The node then starts over from the testnet snapshot.
+- The Mainsail public API server (`@mainsail/api` with PostgreSQL) is not installed.
 - Do not run as root!
 
 ## Changelog
+
+### 5.0
+- ported to the Mainsail testnet (branch ark-ms-test): pnpm install of the pre-built @mainsail/core@rc, network config and
+snapshot from ArkEcosystem/mainsail-network-config, single `mainsail` process, BIP39 validator secret
+- removed rollback (not available in Mainsail) and the PostgreSQL install (only needed by the API server)
+- steps that fail are reported as Failed and stop the install/update
+
 
 ### 4.1
 - updated nodejs to v24 (Core 3.14+); 'update core' moves existing nodes to v24 before reinstalling

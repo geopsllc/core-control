@@ -6,19 +6,18 @@ wrong_arguments () {
   echo -e " ------------------------------------------------------------------------------"
   echo -e "| arg1     | arg2                         | Description                        |"
   echo -e " ------------------------------------------------------------------------------"
-  echo -e "| install  | core                         | Install Core                       |"
-  echo -e "| update   | core / self / check          | Update Core / Core-Control / Check |"
-  echo -e "| remove   | core / self                  | Remove Core / Core-Control         |"
-  echo -e "| secret   | set / clear                  | Delegate Secret Set / Clear        |"
-  echo -e "| start    | relay / forger / all         | Start Core Services                |"
-  echo -e "| restart  | relay / forger / all         | Restart Core Services              |"
-  echo -e "| stop     | relay / forger / all         | Stop Core Services                 |"
-  echo -e "| status   | relay / forger / all         | Show Core Services Status          |"
-  echo -e "| logs     | relay / forger / all         | Show Core Logs                     |"
+  echo -e "| install  | core                         | Install Mainsail                   |"
+  echo -e "| update   | core / self / check          | Update Mainsail / ccontrol / Check |"
+  echo -e "| remove   | core / self                  | Remove Mainsail / ccontrol         |"
+  echo -e "| secret   | set / clear                  | Validator Secret Set / Clear       |"
+  echo -e "| start    |                              | Start Mainsail                     |"
+  echo -e "| restart  |                              | Restart Mainsail                   |"
+  echo -e "| stop     |                              | Stop Mainsail                      |"
+  echo -e "| status   |                              | Show Mainsail Status               |"
+  echo -e "| logs     |                              | Show Mainsail Logs                 |"
   echo -e "| system   | info / update [force]        | System Info / Update               |"
   echo -e "| config   | reset                        | Reset Config Files to Defaults     |"
   echo -e "| database | clear                        | Clear the Database                 |"
-  echo -e "| rollback |                              | Rollback to Specified Height       |"
   echo -e " ------------------------------------------------------------------------------\n"
   exit 1
 
@@ -44,7 +43,22 @@ git_check () {
 
 }
 
+installed () {
+
+  [[ -d $data ]] && command -v mainsail > /dev/null 2>&1
+
+}
+
+core_version () {
+
+  pnpm ls -g --json 2>/dev/null | jq -r --arg p "$package" '.[0].dependencies[$p].version // empty' 2>/dev/null
+
+}
+
 npm_check () {
+
+  corever=$(core_version)
+  npmver=$(npm view $package@$channel version 2>/dev/null)
 
   if [ "$npmver" = "$corever" ]; then
     up2date="yes"
@@ -54,79 +68,22 @@ npm_check () {
 
 }
 
-setefile () {
+online () {
 
-  local envFile="$config/.env"
-
-  if [ -f $envFile ]; then
-    rm $envFile
-  fi
-
-  touch "$envFile"
-
-  echo "CORE_LOG_LEVEL=$log_level" >> "$envFile" 2>&1
-  echo "CORE_LOG_LEVEL_FILE=$log_level" >> "$envFile" 2>&1
-  echo "CORE_DB_HOST=localhost" >> "$envFile" 2>&1
-  echo "CORE_DB_PORT=5432" >> "$envFile" 2>&1
-  echo "CORE_DB_USERNAME=$USER" >> "$envFile" 2>&1
-  echo "CORE_DB_PASSWORD=password" >> "$envFile" 2>&1
-  echo "CORE_DB_DATABASE=${name}_$network" >> "$envFile" 2>&1
-  echo "CORE_P2P_HOST=0.0.0.0" >> "$envFile" 2>&1
-  echo "CORE_P2P_PORT=$p2p_port" >> "$envFile" 2>&1
-  echo "CORE_API_HOST=0.0.0.0" >> "$envFile" 2>&1
-  echo "CORE_API_PORT=$api_port" >> "$envFile" 2>&1
-  echo "CORE_WEBHOOKS_HOST=0.0.0.0" >> "$envFile" 2>&1
-  echo "CORE_WEBHOOKS_PORT=$wh_port" >> "$envFile" 2>&1
+  [ "$(pm2status $name | awk '{print $4}')" = "online" ]
 
 }
 
 start () {
 
-  local secrets=$(cat $config/delegates.json | jq -r '.secrets')
-
-  if [ "$1" = "all" ]; then
-
-    local fstatus=$(pm2status "${name}-forger" | awk '{print $4}')
-    local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
-
-    if [ "$rstatus" != "online" ]; then
-      pm2 --name "${name}-relay" start $core/core/bin/run -- relay:run --network $network --token $name > /dev/null 2>&1
-    else
-      echo -e "\n${red}Process relay already running. Skipping...${nc}"
-    fi
-
-    if [ "$secrets" = "[]" ]; then
-      echo -e "\n${red}Delegate secret is missing. Forger start aborted!${nc}"
-    elif [ "$fstatus" != "online" ]; then
-      pm2 --name "${name}-forger" start $core/core/bin/run -- forger:run --network $network --token $name > /dev/null 2>&1
-    else
-      echo -e "\n${red}Process forger already running. Skipping...${nc}"
-    fi
-
-    local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
-
-    if [ "$rstatus" != "online" ]; then
-      echo -e "\n${red}Process startup failed.${nc}"
-    fi
-
+  if online; then
+    echo -e "\n${red}Mainsail already running. Skipping...${nc}"
   else
+    mainsail core:start > /dev/null 2>&1
+  fi
 
-    local pstatus=$(pm2status "${name}-$1" | awk '{print $4}')
-
-    if [[ "$secrets" = "[]" && "$1" = "forger" ]]; then
-      echo -e "\n${red}Delegate secret is missing. Forger start aborted!${nc}"
-    elif [ "$pstatus" != "online" ]; then
-      pm2 --name "${name}-$1" start $core/core/bin/run -- ${1}:run --network $network --token $name > /dev/null 2>&1
-    else
-      echo -e "\n${red}Process $1 already running. Skipping...${nc}"
-    fi
-
-    local pstatus=$(pm2status "${name}-$1" | awk '{print $4}')
-
-    if [[ "$pstatus" != "online" && "$1" = "relay" ]]; then
-      echo -e "\n${red}Process startup failed.${nc}"
-    fi
-
+  if ! online; then
+    echo -e "\n${red}Mainsail startup failed. Check '${cyan}ccontrol logs${red}'.${nc}"
   fi
 
   pm2 save > /dev/null 2>&1
@@ -135,66 +92,20 @@ start () {
 
 restart () {
 
-  if [ "$1" = "all" ]; then
-
-    local fstatus=$(pm2status "${name}-forger" | awk '{print $4}')
-    local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
-
-    if [ "$rstatus" = "online" ]; then
-      pm2 restart ${name}-relay > /dev/null 2>&1
-    else
-      echo -e "\n${red}Process relay not running. Skipping...${nc}"
-    fi
-
-    if [ "$fstatus" = "online" ]; then
-      pm2 restart ${name}-forger > /dev/null 2>&1
-    else
-      echo -e "\n${red}Process forger not running. Skipping...${nc}"
-    fi
-
+  if online; then
+    pm2 restart $name > /dev/null 2>&1
   else
-
-    local pstatus=$(pm2status "${name}-$1" | awk '{print $4}')
-
-    if [ "$pstatus" = "online" ]; then
-      pm2 restart ${name}-$1 > /dev/null 2>&1
-    else
-      echo -e "\n${red}Process $1 not running. Skipping...${nc}"
-    fi
-
+    echo -e "\n${red}Mainsail not running. Skipping...${nc}"
   fi
 
 }
 
 stop () {
 
-  if [ "$1" = "all" ]; then
-
-    local fstatus=$(pm2status "${name}-forger" | awk '{print $4}')
-    local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
-
-    if [ "$rstatus" = "online" ]; then
-      pm2 stop ${name}-relay > /dev/null 2>&1
-    else
-      echo -e "\n${red}Process relay not running. Skipping...${nc}"
-    fi
-
-    if [ "$fstatus" = "online" ]; then
-      pm2 stop ${name}-forger > /dev/null 2>&1
-    else
-      echo -e "\n${red}Process forger not running. Skipping...${nc}"
-    fi
-
+  if online; then
+    mainsail core:stop > /dev/null 2>&1
   else
-
-    local pstatus=$(pm2status "${name}-$1" | awk '{print $4}')
-
-    if [ "$pstatus" = "online" ]; then
-      pm2 stop ${name}-$1 > /dev/null 2>&1
-    else
-      echo -e "\n${red}Process $1 not running. Skipping...${nc}"
-    fi
-
+    echo -e "\n${red}Mainsail not running. Skipping...${nc}"
   fi
 
   pm2 save > /dev/null 2>&1
@@ -203,50 +114,44 @@ stop () {
 
 status () {
 
-  echo -e -n "\n${cyan}${name}-core${nc} v${cyan}${corever}${nc} "
+  echo -e -n "\n${cyan}mainsail${nc} v${cyan}$(core_version)${nc} "
 
-  if [ "$1" = "all" ]; then
-
-    local fstatus=$(pm2status "${name}-forger" | awk '{print $4}')
-    local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
-
-    if [ "$rstatus" = "online" ]; then
-      echo -ne "relay: ${green}online${nc} "
-    else
-      echo -ne "relay: ${red}offline${nc} "
-    fi
-
-    if [ "$fstatus" = "online" ]; then
-      echo -e "forger: ${green}online${nc}\n"
-    else
-      echo -e "forger: ${red}offline${nc}\n"
-    fi
-
+  if online; then
+    echo -e "status: ${green}online${nc}\n"
   else
-
-    local pstatus=$(pm2status "${name}-$1" | awk '{print $4}')
-
-    if [ "$pstatus" = "online" ]; then
-      echo -e "$1: ${green}online${nc}\n"
-    else
-      echo -e "$1: ${red}offline${nc}\n"
-    fi
-
+    echo -e "status: ${red}offline${nc}\n"
   fi
+
+}
+
+logs () {
+
+  pm2 logs $name
 
 }
 
 spin () {
 
-  # Show a spinner with a label while the last background job ($!) runs.
+  # Show a spinner with a label while the last background job ($!) runs;
+  # returns that job's exit status.
   local pid=$!
+  local rc
   echo -ne "${cyan}$1...  ${red}"
 
   while [ -d /proc/$pid ]; do
     printf "\b${sp:i++%${#sp}:1}" && sleep .1
   done
 
-  echo -e "\b${green}Done${nc}$2"
+  wait $pid
+  rc=$?
+
+  if [ $rc -eq 0 ]; then
+    echo -e "\b${green}Done${nc}$2"
+  else
+    echo -e "\b${red}Failed${nc}$2"
+  fi
+
+  return $rc
 
 }
 
@@ -280,6 +185,7 @@ apt_install () {
 
 }
 
+
 node_major () {
 
   node -v 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/'
@@ -288,8 +194,8 @@ node_major () {
 
 node_setup () {
 
-  # Install Node.js $node_version with n (bootstrapping n itself if missing),
-  # then the global tools Core needs: n, pm2, yarn (classic) and lerna.
+  # Node.js $node_version with n (bootstrapping n itself if missing), then
+  # pnpm in ~/.pnpm configured as in the Mainsail installer.
   if command -v n > /dev/null 2>&1; then
     sudo n $node_version > /dev/null 2>&1
   else
@@ -297,16 +203,49 @@ node_setup () {
   fi
 
   hash -r
-  sudo npm install -g n pm2 yarn lerna > /dev/null 2>&1
+  sudo npm install -g n npm@latest > /dev/null 2>&1
+
+  npm config set allow-scripts=pnpm --location=user > /dev/null 2>&1
+  npm install --prefix=$PNPM_HOME -g pnpm > /dev/null 2>&1 || return 1
+  pnpm config set --global enable-global-virtual-store false > /dev/null 2>&1
+  pnpm config set --global --json minimumReleaseAgeExclude '["@mainsail/*"]' > /dev/null 2>&1
+
+}
+
+locale_setup () {
+
+  if ! locale -a | grep -qi '^en_US.utf-\?8$'; then
+    apt_install locales
+    sudo locale-gen en_US.UTF-8 > /dev/null 2>&1
+    sudo update-locale LANG=en_US.UTF-8 > /dev/null 2>&1
+  fi
+
+  if ! grep -q 'en_US.UTF-8' $HOME/.bashrc; then
+    echo 'export LC_ALL=en_US.UTF-8' >> $HOME/.bashrc
+    echo 'export LANG=en_US.UTF-8' >> $HOME/.bashrc
+    echo 'export LANGUAGE=en_US.UTF-8' >> $HOME/.bashrc
+  fi
 
 }
 
 install_deps () {
 
-  sudo timedatectl set-ntp no > /dev/null 2>&1
-  apt_install htop curl git build-essential python3 python-is-python3 python3-setuptools pkg-config libtool autoconf automake libpq-dev ntp gawk jq libjemalloc-dev
-  node_setup
+  apt_install git curl apt-transport-https bc wget gnupg htop gawk systemd-timesyncd build-essential python-is-python3 python3-setuptools pkg-config libtool autoconf automake libpq-dev jq libjemalloc-dev || return 1
+  sudo timedatectl set-ntp on > /dev/null 2>&1
+  locale_setup
+
+  if ! grep -q 'PNPM_HOME' $HOME/.bashrc; then
+    echo 'export PNPM_HOME=$HOME/.pnpm' >> $HOME/.bashrc
+    echo 'export PATH=$PATH:$PNPM_HOME/bin' >> $HOME/.bashrc
+  fi
+
+  node_setup || return 1
+
+  pnpm add -g pm2 > /dev/null 2>&1 || return 1
   pm2 install pm2-logrotate > /dev/null 2>&1
+  pm2 set pm2-logrotate:max_size 500M > /dev/null 2>&1
+  pm2 set pm2-logrotate:compress true > /dev/null 2>&1
+  pm2 set pm2-logrotate:retain 7 > /dev/null 2>&1
 
   local pm2startup="$(pm2 startup | tail -n1)"
   eval $pm2startup > /dev/null 2>&1
@@ -325,92 +264,106 @@ secure () {
   apt_install ufw fail2ban
   sudo ufw allow ${ssh_port}/tcp > /dev/null 2>&1
   sudo ufw allow ${p2p_port}/tcp > /dev/null 2>&1
-  sudo ufw allow ${api_port}/tcp > /dev/null 2>&1
+  sudo ufw allow ${txpool_port}/tcp > /dev/null 2>&1
+  sudo ufw allow ${evm_port}/tcp > /dev/null 2>&1
   sudo ufw --force enable > /dev/null 2>&1
   sudo sed -i "/^PermitRootLogin/c PermitRootLogin prohibit-password" /etc/ssh/sshd_config > /dev/null 2>&1
-  sudo systemctl restart sshd.service > /dev/null 2>&1
+  sudo systemctl restart ssh.service > /dev/null 2>&1 || sudo systemctl restart sshd.service > /dev/null 2>&1
 
 }
 
-install_db () {
+add_core () {
 
-  apt_install postgresql postgresql-contrib
-  sudo -u postgres psql -c "CREATE USER $USER WITH PASSWORD 'password' CREATEDB;" > /dev/null 2>&1
-  dropdb ${name}_$network > /dev/null 2>&1
-  createdb ${name}_$network > /dev/null 2>&1
+  # Native packages pnpm may build, as allowed by the Mainsail installer.
+  local builds="@mainsail/evm @chainsafe/blst bcrypto better-sqlite3 bstring lmdb msgpackr-extract nsfw protobufjs"
+  local params="" p
+
+  for p in $builds; do
+    params="$params --allow-build=$p"
+  done
+
+  pnpm add -g $package@$channel $params > /dev/null 2>&1
+
+}
+
+publish_config () {
+
+  # Network config and snapshot from ArkEcosystem/mainsail-network-config.
+  local snap=$(curl -fsSL -H "Accept: application/vnd.github+json" "$netapi" | jq -r '.[] | select(.name | endswith(".compressed")) | .download_url' | head -n1)
+
+  [ -n "$snap" ] || return 1
+
+  mainsail config:publish:custom --app="$netconfig/app.json" --peers="$netconfig/peers.json" --crypto="$netconfig/crypto.json" --snapshot="$snap" --reset --overwrite > /dev/null 2>&1 || return 1
+
+  mainsail env:set --key=MAINSAIL_P2P_HOST --value=0.0.0.0 > /dev/null 2>&1
+  mainsail env:set --key=MAINSAIL_P2P_PORT --value=$p2p_port > /dev/null 2>&1
+  mainsail env:set --key=MAINSAIL_API_TRANSACTION_POOL_HOST --value=0.0.0.0 > /dev/null 2>&1
+  mainsail env:set --key=MAINSAIL_API_TRANSACTION_POOL_PORT --value=$txpool_port > /dev/null 2>&1
+  mainsail env:set --key=MAINSAIL_API_EVM_HOST --value=0.0.0.0 > /dev/null 2>&1
+  mainsail env:set --key=MAINSAIL_API_EVM_PORT --value=$evm_port > /dev/null 2>&1
+  mainsail env:set --key=MAINSAIL_API_SYNC_ENABLED --value=false > /dev/null 2>&1
 
 }
 
 install_core () {
 
-  if [ -d $HOME/.config ]; then
-    sudo chown -R $USER:$USER $HOME/.config > /dev/null 2>&1
-  else
-    mkdir $HOME/.config > /dev/null 2>&1
-  fi
-
-  yarn global add $repo/$package > /dev/null 2>&1
-
-  mkdir $data > /dev/null 2>&1
-  cp -rf "$core/core/bin/config/$network" "$data" > /dev/null 2>&1
-
-  setefile
-
-  echo 'export PATH=$(yarn global bin):$PATH' >> $HOME/.bashrc
+  add_core || return 1
+  rm -rf $data $HOME/.local/state/mainsail/core $HOME/.local/share/mainsail/core > /dev/null 2>&1
+  publish_config || return 1
+  pnpm store prune > /dev/null 2>&1
 
 }
 
 update () {
 
-  yarn global remove $repo/core > /dev/null 2>&1
-  yarn global add $repo/$package > /dev/null 2>&1
-
-  local fstatus=$(pm2status "${name}-forger" | awk '{print $4}')
-  local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
-
-  if [ "$rstatus" = "online" ]; then
-    pm2 restart ${name}-relay > /dev/null 2>&1
+  # After a Node.js switch, reinstall so native modules are rebuilt for it.
+  if [ "$node_changed" = "yes" ]; then
+    pnpm rm -g $package > /dev/null 2>&1
   fi
 
-  if [ "$fstatus" = "online" ]; then
-    pm2 restart ${name}-forger > /dev/null 2>&1
+  add_core || return 1
+  pnpm store prune > /dev/null 2>&1
+
+  if online; then
+    pm2 restart $name > /dev/null 2>&1
   fi
 
 }
 
 remove () {
 
-  pm2 delete ${name}-forger > /dev/null 2>&1
-  pm2 delete ${name}-relay > /dev/null 2>&1
+  pm2 delete $name > /dev/null 2>&1
   pm2 save > /dev/null 2>&1
-  yarn global remove $repo/core > /dev/null 2>&1
+  pnpm rm -g $package > /dev/null 2>&1
   rm -rf $data > /dev/null 2>&1
-  rm -rf $HOME/.cache/${name}-core > /dev/null 2>&1
-  rm -rf $HOME/.local/share/${name}-core > /dev/null 2>&1
-  rm -rf $HOME/.local/state/${name}-core > /dev/null 2>&1
-  rm -rf /tmp/$USER/${name}-core > /dev/null 2>&1
-  dropdb ${name}_$network > /dev/null 2>&1
+  rm -rf $HOME/.cache/mainsail/core > /dev/null 2>&1
+  rm -rf $HOME/.local/share/mainsail/core > /dev/null 2>&1
+  rm -rf $HOME/.local/state/mainsail/core > /dev/null 2>&1
+  rm -rf /tmp/$USER/mainsail > /dev/null 2>&1
   sudo ufw delete allow $p2p_port/tcp > /dev/null 2>&1
-  sudo ufw delete allow $api_port/tcp > /dev/null 2>&1
+  sudo ufw delete allow $txpool_port/tcp > /dev/null 2>&1
+  sudo ufw delete allow $evm_port/tcp > /dev/null 2>&1
 
 }
 
 config_reset () {
 
-  stop all > /dev/null 2>&1
-  rm -rf $config > /dev/null 2>&1
-  cp -rf "$core/core/bin/config/$network" "$data" > /dev/null 2>&1
-  setefile
+  stop > /dev/null 2>&1
+  publish_config
 
 }
 
 sysinfo () {
 
+  # Some CPUs (e.g. ARM, containers) don't report sockets/cores: fall back to nproc.
   local sockets="$(lscpu | grep "Socket(s):" | head -n1 | awk '{ printf $2 }')"
-  local cps="$(lscpu | grep "Core(s) per socket:" | awk '{ printf $4 }')"
-  local tpc="$(lscpu | grep "Thread(s) per core:" | awk '{ printf $4 }')"
+  local cps="$(lscpu | grep "Core(s) per socket:" | head -n1 | awk '{ printf $4 }')"
+  local tpc="$(lscpu | grep "Thread(s) per core:" | head -n1 | awk '{ printf $4 }')"
+  [[ "$sockets" =~ ^[0-9]+$ ]] || sockets=1
+  [[ "$tpc" =~ ^[0-9]+$ ]] || tpc=1
+  [[ "$cps" =~ ^[0-9]+$ ]] || cps=$(( $(nproc) / sockets / tpc ))
   local os="$(. /etc/os-release && echo "$PRETTY_NAME ")"
-  local cpu="$(lscpu | grep "Model name" | awk '{ for (i=3;i<=NF;++i) printf $i " " }')"
+  local cpu="$(lscpu | grep "Model name" | head -n1 | awk '{ for (i=3;i<=NF;++i) printf $i " " }')"
   local mhz="$(lscpu | grep "CPU MHz:" | awk '{ printf $3 }' | cut -f1 -d".")"
   local maxmhz="$(lscpu | grep "CPU max MHz:" | awk '{ printf $4 }' | cut -f1 -d".")"
   local hn="$(hostname --fqdn)"
@@ -505,36 +458,21 @@ sysupdate () {
 
 }
 
-logs () {
-
-  if [ "$1" = "all" ]; then
-    pm2 logs
-  else
-    pm2 logs ${name}-$1
-  fi
-
-}
-
 secret_clear () {
 
-  jq '.secrets = []' $config/delegates.json > delegates.tmp
-  mv delegates.tmp $config/delegates.json
+  jq '.secrets = []' $data/validators.json > validators.tmp && mv validators.tmp $data/validators.json
 
 }
 
-secret_set12 () {
+secret_set () {
 
-  local scrt="$1 $2 $3 $4 $5 $6 $7 $8 $9 ${10} ${11} ${12}"
-  jq --arg scrt "$scrt" '.secrets = [$scrt]' $config/delegates.json > delegates.tmp
-  mv delegates.tmp $config/delegates.json
+  # Validator BIP39 mnemonic (12 or 24 words), written by the Mainsail CLI.
+  mainsail config:forger:bip39 --bip39="$*" > /dev/null 2>&1
 
-}
-
-secret_set24 () {
-
-  local scrt="$1 $2 $3 $4 $5 $6 $7 $8 $9 ${10} ${11} ${12} ${13} ${14} ${15} ${16} ${17} ${18} ${19} ${20} ${21} ${22} ${23} ${24}"
-  jq --arg scrt "$scrt" '.secrets = [$scrt]' $config/delegates.json > delegates.tmp
-  mv delegates.tmp $config/delegates.json
+  if [ "$(jq -r '.secrets[0] // empty' $data/validators.json 2>/dev/null)" != "$*" ]; then
+    echo -e "\n${red}The validator mnemonic was not accepted (must be a valid BIP39 phrase).${nc}\n"
+    exit 1
+  fi
 
 }
 
@@ -544,25 +482,6 @@ selfremove () {
   rm -rf $basedir > /dev/null 2>&1
   sed -i '/ccontrol/d' $HOME/.bashrc > /dev/null 2>&1
   sed -i '/cccomp/d' $HOME/.bashrc > /dev/null 2>&1
-
-}
-
-rollback () {
-
-  local fstatus=$(pm2status "${name}-forger" | awk '{print $4}')
-  local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
-
-  stop all > /dev/null 2>&1
-
-  $core/core/bin/run snapshot:rollback --height $1 --network $network --token $name
-
-  if [ "$rstatus" = "online" ]; then
-    start relay > /dev/null 2>&1
-  fi
-
-  if [ "$fstatus" = "online" ]; then
-    start forger > /dev/null 2>&1
-  fi
 
 }
 
@@ -579,11 +498,11 @@ update_info () {
     echo -e "${red}stale${nc}\n"
   fi
 
-  if [ -d $core ]; then
+  if installed; then
 
     npm_check
 
-    echo -e -n "${cyan}${name}-core${nc} v${cyan}${corever}${nc} remote: v${cyan}${npmver}${nc} status: "
+    echo -e -n "${cyan}mainsail${nc} v${cyan}${corever}${nc} remote ($channel): v${cyan}${npmver}${nc} status: "
 
     if [ "$up2date" = "yes" ]; then
       echo -e "${green}current${nc}\n"
@@ -597,20 +516,19 @@ update_info () {
 
 db_clear () {
 
-  local fstatus=$(pm2status "${name}-forger" | awk '{print $4}')
-  local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
+  # Clears the chain data; the snapshot stays in the config, so Mainsail
+  # imports it again on the next start, as on a fresh install.
+  local was_online="no"
 
-  stop all > /dev/null 2>&1
-
-  dropdb ${name}_$network > /dev/null 2>&1
-  createdb ${name}_$network > /dev/null 2>&1
-
-  if [ "$rstatus" = "online" ]; then
-    start relay > /dev/null 2>&1
+  if online; then
+    was_online="yes"
   fi
 
-  if [ "$fstatus" = "online" ]; then
-    start forger > /dev/null 2>&1
+  stop > /dev/null 2>&1
+  mainsail env:paths:clear --data > /dev/null 2>&1
+
+  if [ "$was_online" = "yes" ]; then
+    start > /dev/null 2>&1
   fi
 
 }
