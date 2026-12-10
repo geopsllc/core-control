@@ -132,23 +132,41 @@ logs () {
 
 spin () {
 
-  # Show a spinner with a label while the last background job ($!) runs;
-  # returns that job's exit status.
-  local pid=$!
-  local rc
-  echo -ne "${cyan}$1...  ${red}"
+  # Spinner with elapsed time while the last background job ($!) runs, then a
+  # ✔/✖ line with the total time; returns that job's exit status.
+  local pid=$! start=$SECONDS rc t ok bad frames
+  local n=0
 
-  while [ -d /proc/$pid ]; do
-    printf "\b${sp:i++%${#sp}:1}" && sleep .1
-  done
+  if [[ "${LC_ALL:-${LC_CTYPE:-$LANG}}" =~ [Uu][Tt][Ff]-?8 ]]; then
+    frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+    ok="✔"
+    bad="✖"
+  else
+    frames=('|' '/' '-' '\')
+    ok="+"
+    bad="x"
+  fi
+
+  if [ -t 1 ]; then
+    printf '\e[?25l'
+    trap 'printf "\e[?25h\n"; exit 130' INT
+    while kill -0 $pid 2>/dev/null; do
+      t=$(( SECONDS - start ))
+      printf "\r${cyan}%s${nc} %s ${yellow}%dm %02ds${nc}" "${frames[n++ % ${#frames[@]}]}" "$1" $(( t / 60 )) $(( t % 60 ))
+      sleep .1
+    done
+    printf '\r\e[K\e[?25h'
+    trap - INT
+  fi
 
   wait $pid
   rc=$?
+  t=$(( SECONDS - start ))
 
   if [ $rc -eq 0 ]; then
-    echo -e "\b${green}Done${nc}$2"
+    echo -e "${green}${ok}${nc} $1 ${yellow}($(( t / 60 ))m $(( t % 60 ))s)${nc}$2"
   else
-    echo -e "\b${red}Failed${nc}$2"
+    echo -e "${red}${bad} $1 failed${nc} ${yellow}($(( t / 60 ))m $(( t % 60 ))s)${nc}$2"
   fi
 
   return $rc

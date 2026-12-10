@@ -58,6 +58,7 @@ snapshot from ArkEcosystem/mainsail-network-config, single `mainsail` process, B
 - removed rollback (not available in Mainsail) and the PostgreSQL install (only needed by the API server)
 - nodejs v26
 - steps that fail are reported as Failed and stop the install/update
+- progress: braille spinner with elapsed time, then a ✔/✖ line with the step time (ASCII without UTF-8)
 
 
 ### 4.1
