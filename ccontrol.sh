@@ -72,7 +72,7 @@ main () {
 
     # Never restarted here: the restart is timed by hand so the forger doesn't miss a block.
     if [ "$node_changed" = "yes" ]; then
-      echo -e "${red}Core updated and Node.js switched to v$node_version. When ready, run '${cyan}pm2 update${red}' to restart on it.${nc}\n"
+      echo -e "${red}Core updated and Node.js switched to v$node_version. When ready, run '${cyan}ccontrol restart${red}' to load both.${nc}\n"
     else
       echo -e "${red}Core updated. When ready, run '${cyan}ccontrol restart${red}' to load it.${nc}\n"
     fi
