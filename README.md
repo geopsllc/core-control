@@ -56,6 +56,7 @@ The node then starts over from the testnet snapshot.
 - ported to the Mainsail testnet (branch ark-ms-test): pnpm install of the pre-built @mainsail/core@rc, network config and
 snapshot from ArkEcosystem/mainsail-network-config, single `mainsail` process, BIP39 validator secret
 - removed rollback (not available in Mainsail) and the PostgreSQL install (only needed by the API server)
+- nodejs v26
 - steps that fail are reported as Failed and stop the install/update
 
 
