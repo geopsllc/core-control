@@ -25,46 +25,12 @@ main () {
     fi
 
     sysinfo
-    sudo apt update > /dev/null 2>&1
-    install_deps &
+    sudo apt-get update > /dev/null 2>&1
 
-    echo -ne "${cyan}Installing Dependencies...  ${red}"
-
-    while [ -d /proc/$! ]; do
-      printf "\b${sp:i++%${#sp}:1}" && sleep .1
-    done
-
-    echo -e "\b${green}Done${nc}"
-
-    secure &
-
-    echo -ne "${cyan}Securing System...  ${red}"
-
-    while [ -d /proc/$! ]; do
-      printf "\b${sp:i++%${#sp}:1}" && sleep .1
-    done
-
-    echo -e "\b${green}Done${nc}"
-
-    install_db &
-
-    echo -ne "${cyan}Installing Database...  ${red}"
-
-    while [ -d /proc/$! ]; do
-      printf "\b${sp:i++%${#sp}:1}" && sleep .1
-    done
-
-    echo -e "\b${green}Done${nc}"
-
-    install_core &
-
-    echo -ne "${cyan}Setting up Core...  ${red}"
-
-    while [ -d /proc/$! ]; do
-      printf "\b${sp:i++%${#sp}:1}" && sleep .1
-    done
-
-    echo -e "\b${green}Done${nc}\n"
+    install_deps & spin "Installing Dependencies"
+    secure & spin "Securing System"
+    install_db & spin "Installing Database"
+    install_core & spin "Setting up Core" "\n"
 
   elif [[ ( "$1" = "update" ) && ( "$2" = "core" ) && ( -z "$3" ) ]]; then
 
@@ -94,15 +60,13 @@ main () {
     fi
 
     sysinfo
-    update &
 
-    echo -ne "${cyan}Updating Core...  ${red}"
+    if [ "$(node_major)" != "$node_version" ]; then
+      sudo -v
+      node_setup & spin "Updating Node.js to v$node_version"
+    fi
 
-    while [ -d /proc/$! ]; do
-      printf "\b${sp:i++%${#sp}:1}" && sleep .1
-    done
-
-    echo -e "\b${green}Done${nc}\n"
+    update & spin "Updating Core" "\n"
 
   elif [[ ( "$1" = "remove" ) && ( "$2" = "core" || -z "$2" ) && ( -z "$3" ) ]]; then
 
@@ -112,16 +76,8 @@ main () {
     fi
 
     sysinfo
-    sudo apt update > /dev/null 2>&1
-    remove &
-
-    echo -ne "${cyan}Removing Core...  ${red}"
-
-    while [ -d /proc/$! ]; do
-      printf "\b${sp:i++%${#sp}:1}" && sleep .1
-    done
-
-    echo -e "\b${green}Done${nc}\n"
+    sudo apt-get update > /dev/null 2>&1
+    remove & spin "Removing Core" "\n"
 
   elif [[ ( "$1" = "config" ) && ( "$2" = "reset"  ) && ( -z "$3" ) ]]; then
 
@@ -153,7 +109,7 @@ main () {
 
     echo -e "\n${green}All Done!${nc}\n"
 
-  elif [[ ( "$1" = "restart" ) && ( "$2" = "relay" || "$2" = "forger" || "$2" = "all" || "$2" = "safe" || -z "$2" ) && ( -z "$3" ) ]]; then
+  elif [[ ( "$1" = "restart" ) && ( "$2" = "relay" || "$2" = "forger" || "$2" = "all" || -z "$2" ) && ( -z "$3" ) ]]; then
 
     if [[ ! -d $data || ! -d $core ]]; then
       echo -e "\n${red}Core not installed. Please install first.${nc}\n"
@@ -203,7 +159,7 @@ main () {
   elif [[ ( "$1" = "system" ) && ( "$2" = "update" ) && ( -z "$3" ) ]]; then
 
     sysinfo
-    sudo apt update > /dev/null 2>&1
+    sudo apt-get update > /dev/null 2>&1
     sysupdate
 
   elif [[ ( "$1" = "logs" ) && ( "$2" = "relay" || "$2" = "forger" || "$2" = "all" || -z "$2" ) && ( -z "$3" ) ]]; then
@@ -254,26 +210,6 @@ main () {
     db_clear
 
     echo -e "\n${green}All Done!${nc}\n"
-
-  elif [[ ( "$1" = "plugin" ) && ( ( ( "$2" = "add" || "$2" = "remove" || "$2" = "update" ) && ! -z "$3" && -z "$4" ) || ( ( "$2" = "list" || -z "$2" ) && -z "$3" ) ) ]]; then
-
-    if [[ ! -d $data || ! -d $core ]]; then
-      echo -e "\n${red}Core not installed. Please install first.${nc}\n"
-      exit 1
-    elif [[ ! -d plugins || -z "$(ls plugins)" ]]; then
-      echo -e "\n${red}No plugins found.${nc}\n"
-      exit 1
-    fi
-
-    if [ -z "$2" ]; then
-      set -- "$2" "list"
-    fi
-
-    if [ "$2" = "list" ]; then
-      plugin_list
-    else
-      plugin_manage $2 $3
-    fi
 
   else
 

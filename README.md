@@ -15,7 +15,7 @@ cd core-control
 | `remove` | `core`/`self` | Remove Core / Core-Control |
 | `secret` | `set`/`clear` | Delegate Secret Set / Clear |
 | `start` | `relay`/`forger`/`all` | Start Core Services |
-| `restart` | `relay`/`forger`/`all`/`safe` | Restart Core Services |
+| `restart` | `relay`/`forger`/`all` | Restart Core Services |
 | `stop` | `relay`/`forger`/`all` | Stop Core Services |
 | `status` | `relay`/`forger`/`all` | Show Core Services Status |
 | `logs` | `relay`/`forger`/`all` | Show Core Logs |
@@ -23,7 +23,6 @@ cd core-control
 | `config` | `reset` | Reset Config Files to Defaults |
 | `database` | `clear` | Clear the Database |
 | `rollback` | | Rollback to Specified Height |
-| `plugin` | `list`/`add`/`remove`/`update` | Manage Core Plugins |
 
 ## General
 This is a Streamlined CLI-Based Core v3 Management Tool. 
@@ -32,9 +31,6 @@ This is a Streamlined CLI-Based Core v3 Management Tool.
 - For install/remove you can skip the 'core' argument as it's the default.
 - For update you can skip the 'check' argument as it's the default.
 - For system you can skip the 'info' argument as it's the default.
-- For plugin you can skip the 'list' argument as it's the default.
-- Using the 'restart safe' arguments requires the round-monitor core plugin and restarts the core services when safe to do so in 
-order to avoid missing a block.
 - When setting a delegate secret just type your secret after the 'set' argument without quotes.
 - When doing a rollback just type the desired height after the 'rollback' argument.
 - Rollback will stop the running processes, do the rollback and start the processes that were online.
@@ -44,11 +40,16 @@ using: ccontrol arg1 [arg2]. It also has autocomplete functionality for all poss
 If you're running a forger and/or have custom settings, you should add them again.
 - Using the 'database clear' arguments will stop the core processes, wipe the database clean, and start the processes that were online before.
 The end result is that your node will start syncing from 0.
-- For plugin management just type the name of the plugin after 'plugin add/remove/update' as it appears in the list.
 - On first run the tool exposes the core-cli with the project name, e.g. ark for project Ark. It will be accessible after logout.
 - Do not run as root!
 
 ## Changelog
+
+### 4.1
+- updated nodejs to v24 (Core 3.14+); 'update core' moves existing nodes to v24 before rebuilding
+- fixed dependency install on Ubuntu 22.04/24.04 (python -> python3, non-interactive apt)
+- removed the plugin manager (round-monitor, rocket-boot) and 'restart safe'
+- removed unused global grunt-cli and pnpm; all global npm tools installed in one call
 
 ### 4.0
 - updated for Core 4.0
