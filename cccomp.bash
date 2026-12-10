@@ -42,6 +42,8 @@ ccontrol_completions () {
       *)
         ;;
     esac
+  elif [[ $COMP_CWORD -eq 3 && "${COMP_WORDS[1]}" = "system" && "$prev" = "update" ]]; then
+    COMPREPLY=( $(compgen -W "force" -- $cur) )
   fi
 
   return 0
