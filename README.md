@@ -19,7 +19,7 @@ cd core-control
 | `stop` | `relay`/`forger`/`all` | Stop Core Services |
 | `status` | `relay`/`forger`/`all` | Show Core Services Status |
 | `logs` | `relay`/`forger`/`all` | Show Core Logs |
-| `system` | `info`/`update` | System Info / Update |
+| `system` | `info`/`update [force]` | System Info / Update |
 | `config` | `reset` | Reset Config Files to Defaults |
 | `database` | `clear` | Clear the Database |
 | `rollback` | | Rollback to Specified Height |
@@ -31,6 +31,9 @@ This is a Streamlined CLI-Based Core v3 Management Tool.
 - For install/remove you can skip the 'core' argument as it's the default.
 - For update you can skip the 'check' argument as it's the default.
 - For system you can skip the 'info' argument as it's the default.
+- 'system update' is the same unattended upgrade as [sysup](https://github.com/geopsllc/sysup): no prompts, existing config
+files kept, interrupted dpkg runs recovered, apt colors and progress bar in a terminal, and a note at the end if a reboot is needed. It skips refreshing the package lists
+if that happened in the last 6 hours; 'system update force' always refreshes them.
 - When setting a delegate secret just type your secret after the 'set' argument without quotes.
 - When doing a rollback just type the desired height after the 'rollback' argument.
 - Rollback will stop the running processes, do the rollback and start the processes that were online.
@@ -49,6 +52,9 @@ The end result is that your node will start syncing from 0.
 - updated nodejs to v24 (Core 3.14+); 'update core' moves existing nodes to v24 before rebuilding
 - fixed dependency install on Ubuntu 22.04/24.04 (python -> python3, non-interactive apt)
 - removed the plugin manager (round-monitor, rocket-boot) and 'restart safe'
+- system update now matches sysup 0.4 (unattended full-upgrade, dpkg recovery, 6h package-list cache, 'force', reboot notice)
+- all apt calls are non-interactive and wait for the dpkg lock (e.g. unattended-upgrades on a fresh server)
+- system info: OS name from /etc/os-release; no empty MHz on VMs
 - removed unused global grunt-cli and pnpm; all global npm tools installed in one call
 
 ### 4.0

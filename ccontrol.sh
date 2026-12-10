@@ -25,7 +25,8 @@ main () {
     fi
 
     sysinfo
-    sudo apt-get update > /dev/null 2>&1
+    sudo -v
+    apt_get update > /dev/null 2>&1
 
     install_deps & spin "Installing Dependencies"
     secure & spin "Securing System"
@@ -76,7 +77,7 @@ main () {
     fi
 
     sysinfo
-    sudo apt-get update > /dev/null 2>&1
+    sudo -v
     remove & spin "Removing Core" "\n"
 
   elif [[ ( "$1" = "config" ) && ( "$2" = "reset"  ) && ( -z "$3" ) ]]; then
@@ -156,11 +157,11 @@ main () {
 
     sysinfo
 
-  elif [[ ( "$1" = "system" ) && ( "$2" = "update" ) && ( -z "$3" ) ]]; then
+  elif [[ ( "$1" = "system" ) && ( "$2" = "update" ) && ( -z "$3" || "$3" = "force" ) && ( -z "$4" ) ]]; then
 
     sysinfo
-    sudo apt-get update > /dev/null 2>&1
-    sysupdate
+    sudo -v
+    sysupdate $3
 
   elif [[ ( "$1" = "logs" ) && ( "$2" = "relay" || "$2" = "forger" || "$2" = "all" || -z "$2" ) && ( -z "$3" ) ]]; then
 

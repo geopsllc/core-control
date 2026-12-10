@@ -15,7 +15,7 @@ wrong_arguments () {
   echo -e "| stop     | relay / forger / all         | Stop Core Services                 |"
   echo -e "| status   | relay / forger / all         | Show Core Services Status          |"
   echo -e "| logs     | relay / forger / all         | Show Core Logs                     |"
-  echo -e "| system   | info / update                | System Info / Update               |"
+  echo -e "| system   | info / update [force]        | System Info / Update               |"
   echo -e "| config   | reset                        | Reset Config Files to Defaults     |"
   echo -e "| database | clear                        | Clear the Database                 |"
   echo -e "| rollback |                              | Rollback to Specified Height       |"
@@ -240,10 +240,33 @@ spin () {
 
 }
 
+# Non-interactive apt (same settings as sysup): no debconf, ucf, needrestart or
+# changelog prompts, keep existing config files, wait for the dpkg lock.
+apt_env=(
+  DEBIAN_FRONTEND=noninteractive
+  DEBCONF_NONINTERACTIVE_SEEN=true
+  UCF_FORCE_CONFFOLD=1
+  NEEDRESTART_SUSPEND=1
+  NEEDRESTART_MODE=l
+  APT_LISTCHANGES_FRONTEND=none
+)
+apt_opts=(
+  -y
+  -o Dpkg::Options::=--force-confdef
+  -o Dpkg::Options::=--force-confold
+  -o DPkg::Lock::Timeout=600
+)
+
+apt_get () {
+
+  # sysupdate sets apt_bin/apt_tty for apt's colors and progress bar on a terminal.
+  sudo env "${apt_env[@]}" ${apt_bin:-apt-get} "${apt_opts[@]}" "${apt_tty[@]}" "$@" < /dev/null
+
+}
+
 apt_install () {
 
-  # Non-interactive so needrestart / debconf prompts can't hang a silenced background job.
-  sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y "$@" > /dev/null 2>&1
+  apt_get install "$@" > /dev/null 2>&1
 
 }
 
@@ -377,7 +400,7 @@ sysinfo () {
   local sockets="$(lscpu | grep "Socket(s):" | head -n1 | awk '{ printf $2 }')"
   local cps="$(lscpu | grep "Core(s) per socket:" | awk '{ printf $4 }')"
   local tpc="$(lscpu | grep "Thread(s) per core:" | awk '{ printf $4 }')"
-  local os="$(lsb_release -d | awk '{ for (i=2;i<=NF;++i) printf $i " " }')"
+  local os="$(. /etc/os-release && echo "$PRETTY_NAME ")"
   local cpu="$(lscpu | grep "Model name" | awk '{ for (i=3;i<=NF;++i) printf $i " " }')"
   local mhz="$(lscpu | grep "CPU MHz:" | awk '{ printf $3 }' | cut -f1 -d".")"
   local maxmhz="$(lscpu | grep "CPU max MHz:" | awk '{ printf $4 }' | cut -f1 -d".")"
@@ -389,10 +412,12 @@ sysinfo () {
 
   echo -e "\n${cyan}CPU(s): ${nc}${sockets}x ${cpu}with $cps Cores and $[cps*tpc] Threads"
   echo -ne " ${cyan}Total: ${nc}$[sockets*cps] Cores and $[sockets*cps*tpc] Threads"
-  if [ -z "$maxmhz" ]; then
+  if [ -n "$maxmhz" ]; then
+    echo -e " @ ${maxmhz}MHz"
+  elif [ -n "$mhz" ]; then
     echo -e " @ ${mhz}MHz"
   else
-    echo -e " @ ${maxmhz}MHz"
+    echo
   fi
 
   echo -e "\n${cyan}Hostname: ${nc}$hn"
@@ -410,9 +435,64 @@ sysinfo () {
 
 sysupdate () {
 
-  sudo apt-get -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" dist-upgrade -y
-  sudo apt-get autoremove -y
-  sudo apt-get autoclean -y
+  # Unattended full upgrade, as in sysup. $1 = "force" always refreshes package lists.
+  local stamp="/var/lib/sysup/update-stamp"
+  local aptstamp="/var/lib/apt/periodic/update-success-stamp"
+  local maxage=6
+  local now=$(date +%s)
+  local age=""
+  local f a
+  local apt_bin="apt-get"
+  local apt_tty=(-q)
+
+  if [ -t 1 ]; then
+    apt_bin="apt"
+    apt_tty=(-o APT::Color=1 -o Dpkg::Progress-Fancy=1)
+  fi
+
+  if [ "$1" != "force" ]; then
+    for f in $stamp $aptstamp; do
+      [ -f $f ] || continue
+      a=$(( now - $(stat -c %Y $f) ))
+      if [[ $a -ge 0 && $a -lt $(( maxage * 3600 )) ]]; then
+        age="$(( a / 3600 ))h $(( a % 3600 / 60 ))m"
+        break
+      fi
+    done
+  fi
+
+  echo -e "${cyan}Recovering any interrupted package operations...${nc}"
+  sudo env "${apt_env[@]}" dpkg --configure -a --force-confdef --force-confold < /dev/null
+  apt_get -f install
+
+  if [ -n "$age" ]; then
+    echo -e "\n${cyan}Package lists updated $age ago (under ${maxage}h), skipping. Use '${nc}ccontrol system update force${cyan}' to refresh.${nc}"
+  else
+    echo -e "\n${cyan}Updating package lists...${nc}"
+    apt_get --allow-releaseinfo-change update
+    sudo mkdir -p $(dirname $stamp)
+    sudo touch $stamp
+  fi
+
+  echo -e "\n${cyan}Upgrading packages...${nc}"
+  apt_get full-upgrade
+
+  echo -e "\n${cyan}Removing unused packages...${nc}"
+  apt_get autoremove
+
+  echo -e "\n${cyan}Cleaning package cache...${nc}"
+  apt_get autoclean
+
+  if [ -f /var/run/reboot-required ]; then
+    if [ -s /var/run/reboot-required.pkgs ]; then
+      echo -e "\n${red}A reboot is required to finish the upgrade for:${nc}"
+      sort -u /var/run/reboot-required.pkgs | sed 's/^/    - /'
+    else
+      echo -e "\n${red}A reboot is required to finish the upgrade.${nc}"
+    fi
+  fi
+
+  echo -e "\n${green}All Done!${nc}\n"
 
 }
 
