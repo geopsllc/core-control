@@ -28,7 +28,8 @@ This is a Streamlined CLI-Based Mainsail Management Tool for the Mainsail testne
 - Installs Mainsail the standard way (as ArkEcosystem's install-testnet.sh): the pre-built `@mainsail/core` package from the
 `rc` channel, installed globally with pnpm, plus the testnet config and snapshot from ArkEcosystem/mainsail-network-config.
 - Node.js is managed with `n`, so you can switch versions with `sudo n <version>`; `update core` moves it to the version in
-project.conf, reinstalls Mainsail so its native modules match, and restarts pm2 so Mainsail runs on it.
+project.conf, reinstalls Mainsail so its native modules match, and restarts only the mainsail process (other pm2 apps
+are not touched).
 - Requires Ubuntu 22.04 or newer.
 - Installs fail2ban for ssh, and ufw allowing only ssh, P2P (4000), the transaction pool API (4007) and the EVM API (4008).
 - Mainsail runs as one pm2 process named `mainsail`; there is no separate relay and forger.
