@@ -60,6 +60,7 @@ The end result is that your node will start syncing from 0.
 - all apt calls are non-interactive and wait for the dpkg lock (e.g. unattended-upgrades on a fresh server)
 - system info: OS name from /etc/os-release; no empty MHz on VMs; no crash on CPUs without socket/core counts (ARM)
 - removed unused global grunt-cli and pnpm; all global npm tools installed in one call
+- progress: braille spinner with elapsed time, then a ✔/✖ line with the step time (ASCII without UTF-8)
 
 ### 4.0
 - updated for Core 4.0
