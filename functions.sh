@@ -11,7 +11,7 @@ wrong_arguments () {
   echo -e "| remove   | core / self                  | Remove Core / Core-Control         |"
   echo -e "| secret   | set / clear                  | Delegate Secret Set / Clear        |"
   echo -e "| start    | relay / forger / all         | Start Core Services                |"
-  echo -e "| restart  | relay / forger / all / safe  | Restart Core Services              |"
+  echo -e "| restart  | relay / forger / all         | Restart Core Services              |"
   echo -e "| stop     | relay / forger / all         | Stop Core Services                 |"
   echo -e "| status   | relay / forger / all         | Show Core Services Status          |"
   echo -e "| logs     | relay / forger / all         | Show Core Logs                     |"
@@ -19,7 +19,6 @@ wrong_arguments () {
   echo -e "| config   | reset                        | Reset Config Files to Defaults     |"
   echo -e "| database | clear                        | Clear the Database                 |"
   echo -e "| rollback |                              | Rollback to Specified Height       |"
-  echo -e "| plugin   | list / add / remove / update | Manage Core Plugins                |"
   echo -e " ------------------------------------------------------------------------------\n"
   exit 1
 
@@ -153,23 +152,6 @@ restart () {
       echo -e "\n${red}Process forger not running. Skipping...${nc}"
     fi
 
-  elif [ "$1" = "safe" ]; then
-
-    local api=$(curl -Is http://127.0.0.1:$(($p2p_port+1000)))
-    local fstatus=$(pm2status "${name}-forger" | awk '{print $4}')
-    local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
-
-    if [[ "$rstatus" != "online" || "$fstatus" != "online" ]]; then
-      echo -e "\n${red}Core forger is offline. Use '${cyan}ccontrol restart${red}' instead.${nc}\n"
-      exit 1
-    elif [ -z "$api" ]; then
-      echo -e "\n${red}Plugin round-monitor not active. Use '${cyan}ccontrol restart${red}' instead.${nc}\n"
-      exit 1
-    else
-      curl -X POST http://127.0.0.1:$(($p2p_port+1000))/restart > /dev/null 2>&1
-      echo -e "\n${green}Restart requested. Check logs to monitor progress.${nc}"
-    fi
-
   else
 
     local pstatus=$(pm2status "${name}-$1" | awk '{print $4}')
@@ -254,17 +236,53 @@ status () {
 
 }
 
+spin () {
+
+  # Show a spinner with a label while the last background job ($!) runs.
+  local pid=$!
+  echo -ne "${cyan}$1...  ${red}"
+
+  while [ -d /proc/$pid ]; do
+    printf "\b${sp:i++%${#sp}:1}" && sleep .1
+  done
+
+  echo -e "\b${green}Done${nc}$2"
+
+}
+
+apt_install () {
+
+  # Non-interactive so needrestart / debconf prompts can't hang a silenced background job.
+  sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y "$@" > /dev/null 2>&1
+
+}
+
+node_major () {
+
+  node -v 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/'
+
+}
+
+node_setup () {
+
+  # Install Node.js $node_version with n (bootstrapping n itself if missing),
+  # then the global tools Core needs: n, pm2, yarn (classic) and lerna.
+  if command -v n > /dev/null 2>&1; then
+    sudo n $node_version > /dev/null 2>&1
+  else
+    curl -fsSL https://raw.githubusercontent.com/tj/n/master/bin/n | sudo bash -s $node_version > /dev/null 2>&1
+  fi
+
+  hash -r
+  sudo npm install -g n pm2 yarn lerna > /dev/null 2>&1
+
+}
+
 install_deps () {
 
   sudo timedatectl set-ntp no > /dev/null 2>&1
-  sudo apt install -y htop curl build-essential python git nodejs npm libpq-dev ntp gawk jq libjemalloc-dev > /dev/null 2>&1
-  sudo npm install -g n > /dev/null 2>&1
-  sudo n 14 > /dev/null 2>&1
-  sudo npm install -g grunt-cli > /dev/null 2>&1
-  sudo npm install -g pm2 > /dev/null 2>&1
-  sudo npm install -g yarn > /dev/null 2>&1
-  sudo npm install -g lerna > /dev/null 2>&1
-  sudo npm install -g pnpm > /dev/null 2>&1
+  apt_install htop curl git build-essential python3 python-is-python3 python3-setuptools pkg-config libtool autoconf automake libpq-dev ntp gawk jq libjemalloc-dev
+  node_setup
   pm2 install pm2-logrotate > /dev/null 2>&1
 
   local pm2startup="$(pm2 startup | tail -n1)"
@@ -281,7 +299,7 @@ secure () {
     ssh_port=$ssh_sys_port
   fi
 
-  sudo apt install -y ufw fail2ban > /dev/null 2>&1
+  apt_install ufw fail2ban
   sudo ufw allow ${ssh_port}/tcp > /dev/null 2>&1
   sudo ufw allow ${p2p_port}/tcp > /dev/null 2>&1
   sudo ufw allow ${api_port}/tcp > /dev/null 2>&1
@@ -293,7 +311,7 @@ secure () {
 
 install_db () {
 
-  sudo apt install -y postgresql postgresql-contrib > /dev/null 2>&1
+  apt_install postgresql postgresql-contrib
   sudo -u postgres psql -c "CREATE USER $USER WITH PASSWORD 'password' CREATEDB;" > /dev/null 2>&1
   dropdb ${name}_$network > /dev/null 2>&1
   createdb ${name}_$network > /dev/null 2>&1
@@ -324,25 +342,15 @@ update () {
   yarn global remove $repo/core > /dev/null 2>&1
   yarn global add $repo/$package > /dev/null 2>&1
 
-  local api=$(curl -Is http://127.0.0.1:$(($p2p_port+1000)))
-  local added="$(cat $config/app.json | grep round-monitor)"
   local fstatus=$(pm2status "${name}-forger" | awk '{print $4}')
   local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
 
-  if [[ "$rstatus" = "online" && "$fstatus" = "online" && ! -z "$api" && ! -z "$added" ]]; then
+  if [ "$rstatus" = "online" ]; then
+    pm2 restart ${name}-relay > /dev/null 2>&1
+  fi
 
-    curl -X POST http://127.0.0.1:$(($p2p_port+1000))/restart > /dev/null 2>&1
-
-  else
-
-    if [ "$rstatus" = "online" ]; then
-      pm2 restart ${name}-relay > /dev/null 2>&1
-    fi
-
-    if [ "$fstatus" = "online" ]; then
-      pm2 restart ${name}-forger > /dev/null 2>&1
-    fi
-
+  if [ "$fstatus" = "online" ]; then
+    pm2 restart ${name}-forger > /dev/null 2>&1
   fi
 
 }
@@ -524,116 +532,5 @@ db_clear () {
   if [ "$fstatus" = "online" ]; then
     start forger > /dev/null 2>&1
   fi
-
-}
-
-plugin_list () {
-
-  echo -e "\nAvailable plugins:\n"
-
-  for plugin in $(ls plugins); do
-
-    . "plugins/$plugin"
-
-    if [ -z "$(cat $config/app.json | grep $plugin)" ]; then
-      echo -e "${cyan}$plugin${nc} - ${red}inactive${nc} [$desc]"
-    else
-      echo -e "${cyan}$plugin${nc} - ${green}active${nc} [$desc]"
-    fi
-
-  done
-
-  echo
-
-}
-
-plugin_manage () {
-
-    if [ ! -f plugins/$2 ]; then
-      echo -e "\n${red}Plugin $2 not found.${nc}\n"
-      exit 1
-    else
-      . "plugins/$2"
-    fi
-
-    added="$(cat $config/app.json | grep $2)"
-    insert="$npmrepo/$2"
-
-    if [[ "$1" = "add" && -z "$added" ]]; then
-
-      for i in ${!process[@]}; do
-        jq --arg proc "${process[$i]}" --arg pkg "$insert" '.[$proc].plugins |= . + [{package: $pkg}]' $config/app.json > app.tmp
-        mv app.tmp $config/app.json
-      done
-
-      yarn global add $npmrepo/$2 > /dev/null 2>&1 &
-
-      echo -ne "\n${cyan}Installing $2...  ${red}"
-
-      while [ -d /proc/$! ]; do
-        printf "\b${sp:i++%${#sp}:1}" && sleep .1
-      done
-
-      echo -e "\b${green}Done${nc}"
-
-      echo -e "\n${green}Plugin $2 installed with default settings.${nc}\n"
-      echo -e "${red}Restart Core for the changes to take effect.${nc}\n"
-      echo -e "${cyan}For more information and custom configuration${nc}"
-      echo -e "${cyan}visit $gitrepo/$2${nc}\n"
-
-    elif [[ "$1" = "add" && ! -z "$added" ]]; then
-
-      echo -e "\n${red}Plugin $2 already installed.${nc}\n"
-
-
-    elif [[ "$1" = "remove" && ! -z "$added" ]]; then
-
-      for i in ${!process[@]}; do
-        jq --arg proc "${process[$i]}" --arg pkg "$insert" '.[$proc].plugins |= . - [{package: $pkg}]' $config/app.json > app.tmp
-        mv app.tmp $config/app.json
-      done
-
-      yarn global remove $npmrepo/$2  > /dev/null 2>&1 &
-
-      echo -ne "\n${cyan}Removing $2...  ${red}"
-
-      while [ -d /proc/$! ]; do
-        printf "\b${sp:i++%${#sp}:1}" && sleep .1
-      done
-
-      echo -e "\b${green}Done${nc}\n"
-
-      echo -e "${red}Restart Core for the changes to take effect.${nc}\n"
-
-    elif [[ "$1" = "remove" && -z "$added" ]]; then
-
-      echo -e "\n${red}Plugin $2 not installed.${nc}\n"
-
-    elif [[ "$1" = "update" && ! -z "$added" ]]; then
-
-      rem=$(npm view $npmrepo/$2 version)
-      loc=$(cat $HOME/.config/yarn/global/node_modules/$npmrepo/$2/package.json | jq -r '.version')
-
-      if [ "$rem" = "$loc" ]; then
-        echo -e "Already up-to-date."
-        exit 1
-      fi
-
-      yarn global add $npmrepo/$2 > /dev/null 2>&1 &
-
-      echo -ne "\n${cyan}Installing $2...  ${red}"
-
-      while [ -d /proc/$! ]; do
-        printf "\b${sp:i++%${#sp}:1}" && sleep .1
-      done
-
-      echo -e "\b${green}Done${nc}"
-      echo -e "\n${red}Restart Core for the changes to take effect.${nc}\n"
-
-    else
-
-      echo -e "\n${red}Plugin $2 not installed.${nc}\n"
-
-    fi
 
 }
