@@ -30,8 +30,8 @@ This is a Streamlined CLI-Based Core v3 Management Tool.
 - For start/restart/stop/status/logs you can skip the 'all' argument as it's the default.
 - For install/remove you can skip the 'core' argument as it's the default.
 - For update you can skip the 'check' argument as it's the default.
-- 'update core' never restarts Core: restart it yourself with 'ccontrol restart' (or 'pm2 update' after a Node.js switch)
-when the timing suits your forger.
+- 'update core' never restarts Core: restart it yourself with 'ccontrol restart' when the timing suits
+your forger. That restart also moves Core to a new Node.js version; other pm2 apps are not touched.
 - For system you can skip the 'info' argument as it's the default.
 - 'system update' is the same unattended upgrade as [sysup](https://github.com/geopsllc/sysup): no prompts, existing config
 files kept, interrupted dpkg runs recovered, apt colors and progress bar in a terminal, and a note at the end if a reboot is needed. It skips refreshing the package lists
