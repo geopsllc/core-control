@@ -130,8 +130,12 @@ main () {
       secret_clear
     fi
 
-    echo -e "\n${green}All Done!${nc}"
-    echo -e "${red}Restart Mainsail for the change to take effect.${nc}\n"
+    if online; then
+      pm2 restart $name > /dev/null 2>&1
+      echo -e "\n${green}All Done! Mainsail restarted with the new secret.${nc}\n"
+    else
+      echo -e "\n${green}All Done!${nc}\n"
+    fi
 
   elif [[ ( "$1" = "update" ) && ( "$2" = "self" ) && ( -z "$3" ) ]]; then
 

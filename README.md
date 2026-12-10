@@ -28,7 +28,7 @@ This is a Streamlined CLI-Based Mainsail Management Tool for the Mainsail testne
 - Installs Mainsail the standard way (as ArkEcosystem's install-testnet.sh): the pre-built `@mainsail/core` package from the
 `rc` channel, installed globally with pnpm, plus the testnet config and snapshot from ArkEcosystem/mainsail-network-config.
 - Node.js is managed with `n`, so you can switch versions with `sudo n <version>`; `update core` moves it to the version in
-project.conf and reinstalls Mainsail so its native modules match.
+project.conf, reinstalls Mainsail so its native modules match, and restarts pm2 so Mainsail runs on it.
 - Requires Ubuntu 22.04 or newer.
 - Installs fail2ban for ssh, and ufw allowing only ssh, P2P (4000), the transaction pool API (4007) and the EVM API (4008).
 - Mainsail runs as one pm2 process named `mainsail`; there is no separate relay and forger.
@@ -39,7 +39,7 @@ project.conf and reinstalls Mainsail so its native modules match.
 files kept, interrupted dpkg runs recovered, apt colors and progress bar in a terminal, and a note at the end if a reboot is
 needed. It skips refreshing the package lists if that happened in the last 6 hours; 'system update force' always refreshes them.
 - The validator secret is your validator's BIP39 mnemonic (12 or 24 words), not your wallet passphrase. Type it after the 'set'
-argument without quotes. Leave it unset for a relay-only node. Restart Mainsail after changing it.
+argument without quotes. Leave it unset for a relay-only node. If Mainsail is running, it is restarted to apply the change.
 - The script adds an alias named 'ccontrol' on first run. On your next shell login you'll be able to call the script from anywhere
 using: ccontrol arg1 [arg2]. It also has autocomplete functionality for all possible arguments.
 - Using the 'config reset' arguments will stop Mainsail, delete your existing configs and publish the testnet defaults again.

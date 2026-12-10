@@ -324,7 +324,11 @@ update () {
   add_core || return 1
   pnpm store prune > /dev/null 2>&1
 
-  if online; then
+  if [ "$node_changed" = "yes" ]; then
+    # Restart the pm2 daemon itself so Mainsail comes back up on the new Node.js
+    # (pm2 update saves the process list, restarts pm2 and restores it).
+    pm2 update > /dev/null 2>&1
+  elif online; then
     pm2 restart $name > /dev/null 2>&1
   fi
 
