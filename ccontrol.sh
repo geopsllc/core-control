@@ -51,10 +51,18 @@ main () {
 
     if [ "$(node_major)" != "$node_version" ]; then
       sudo -v
+      node_changed="yes"
       node_setup & spin "Updating Node.js to v$node_version"
     fi
 
     update & spin "Updating Core" "\n"
+
+    # Never restarted here: the restart is timed by hand so the forger doesn't miss a block.
+    if [ "$node_changed" = "yes" ]; then
+      echo -e "${red}Core updated and Node.js switched to v$node_version. When ready, run '${cyan}pm2 update${red}' to restart on it.${nc}\n"
+    else
+      echo -e "${red}Core updated. When ready, run '${cyan}ccontrol restart${red}' to load it.${nc}\n"
+    fi
 
   elif [[ ( "$1" = "remove" ) && ( "$2" = "core" || -z "$2" ) && ( -z "$3" ) ]]; then
 
