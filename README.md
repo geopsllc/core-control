@@ -36,7 +36,9 @@ your forger. That restart also moves Core to a new Node.js version; other pm2 ap
 - 'system update' is the same unattended upgrade as [sysup](https://github.com/geopsllc/sysup): no prompts, existing config
 files kept, interrupted dpkg runs recovered, apt colors and progress bar in a terminal, and a note at the end if a reboot is needed. It skips refreshing the package lists
 if that happened in the last 6 hours; 'system update force' always refreshes them.
-- When setting a delegate secret just type your secret after the 'set' argument without quotes.
+- When setting a delegate secret just type your secret after the 'set' argument without quotes, or use 'secret set -' to keep
+it out of the process list and shell history: it then reads the secret from stdin (e.g. `ccontrol secret set - < file`), or
+asks for it without echoing it in a terminal. Core is not restarted: run 'ccontrol restart' when ready to load it.
 - When doing a rollback just type the desired height after the 'rollback' argument.
 - Rollback will stop the running processes, do the rollback and start the processes that were online.
 - The script adds an alias named 'ccontrol' on first run. On your next shell login you'll be able to call the script from anywhere
@@ -49,6 +51,11 @@ The end result is that your node will start syncing from 0.
 - Do not run as root!
 
 ## Changelog
+
+### 4.2
+- 'update core' asks for sudo only to switch Node.js, so an update without a Node.js change runs unattended; without a
+terminal it stops with one line, before changing anything, instead of waiting for a password
+- 'secret set -' reads the delegate secret from stdin (hidden when typed), so it never shows in the process list
 
 ### 4.1
 - updated nodejs to v24 (Core 3.14+); 'update core' moves existing nodes to v24 before reinstalling
