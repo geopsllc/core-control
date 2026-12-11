@@ -52,16 +52,24 @@ main () {
 
     npm_check
 
-    if [[ "$up2date" = "yes" && "$(node_major)" = "$node_version" ]]; then
+    if [ "$(node_major)" != "$node_version" ]; then
+      node_changed="yes"
+    fi
+
+    if [[ "$up2date" = "yes" && "$node_changed" != "yes" ]]; then
       echo -e "Already up-to-date."
       exit 1
     fi
 
-    sysinfo
-    sudo -v
+    # Root only to switch Node.js (n installs it in /usr/local); Mainsail, pnpm
+    # and pm2 live in ~/.pnpm, so an update without a Node.js change needs none.
+    if [ "$node_changed" = "yes" ]; then
+      need_sudo "Updating Node.js to v$node_version" "update core"
+    fi
 
-    if [ "$(node_major)" != "$node_version" ]; then
-      node_changed="yes"
+    sysinfo
+
+    if [ "$node_changed" = "yes" ]; then
       node_setup & spin "Updating Node.js to v$node_version" || exit 1
     fi
 
@@ -116,14 +124,17 @@ main () {
 
     logs
 
-  elif [[ ( "$1" = "secret" ) && ( ( "$2" = "set" && ! -z "${14}" && -z "${15}" ) || ( "$2" = "set" && ! -z "${26}" && -z "${27}" ) || ( "$2" = "clear" && -z "$3" ) ) ]]; then
+  elif [[ ( "$1" = "secret" ) && ( ( "$2" = "set" && "$3" = "-" && -z "$4" ) || ( "$2" = "set" && ! -z "${14}" && -z "${15}" ) || ( "$2" = "set" && ! -z "${26}" && -z "${27}" ) || ( "$2" = "clear" && -z "$3" ) ) ]]; then
 
     if ! installed; then
       echo -e "\n${red}Mainsail not installed. Please install first.${nc}\n"
       exit 1
     fi
 
-    if [ "$2" = "set" ]; then
+    if [[ "$2" = "set" && "$3" = "-" ]]; then
+      secret_read
+      secret_set "${words[@]}"
+    elif [ "$2" = "set" ]; then
       shift 2
       secret_set "$@"
     else

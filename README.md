@@ -30,6 +30,8 @@ This is a Streamlined CLI-Based Mainsail Management Tool for the Mainsail testne
 - Node.js is managed with `n`, so you can switch versions with `sudo n <version>`; `update core` moves it to the version in
 project.conf, reinstalls Mainsail so its native modules match, and restarts only the mainsail process (other pm2 apps
 are not touched).
+- `update core` asks for sudo only when it has to switch Node.js; otherwise it needs no root and runs unattended (no
+terminal, no prompt). If it needs sudo with a password and there is no terminal, it stops and says so.
 - Requires Ubuntu 22.04 or newer.
 - Installs fail2ban for ssh, and ufw allowing only ssh, P2P (4000), the transaction pool API (4007) and the EVM API (4008).
 - Mainsail runs as one pm2 process named `mainsail`; there is no separate relay and forger.
@@ -40,7 +42,9 @@ are not touched).
 files kept, interrupted dpkg runs recovered, apt colors and progress bar in a terminal, and a note at the end if a reboot is
 needed. It skips refreshing the package lists if that happened in the last 6 hours; 'system update force' always refreshes them.
 - The validator secret is your validator's BIP39 mnemonic (12 or 24 words), not your wallet passphrase. Type it after the 'set'
-argument without quotes. Leave it unset for a relay-only node. If Mainsail is running, it is restarted to apply the change.
+argument without quotes, or use 'secret set -' to keep it out of the process list and shell history: it then reads the
+mnemonic from stdin (e.g. `ccontrol secret set - < file`), or asks for it without echoing it in a terminal. Leave it unset
+for a relay-only node. If Mainsail is running, it is restarted to apply the change.
 - The script adds an alias named 'ccontrol' on first run. On your next shell login you'll be able to call the script from anywhere
 using: ccontrol arg1 [arg2]. It also has autocomplete functionality for all possible arguments.
 - Using the 'config reset' arguments will stop Mainsail, delete your existing configs and publish the testnet defaults again.
@@ -51,6 +55,12 @@ The node then starts over from the testnet snapshot.
 - Do not run as root!
 
 ## Changelog
+
+### 5.1
+- 'update core' asks for sudo only to switch Node.js, so an update without a Node.js change runs unattended; without a
+terminal it stops with one line instead of waiting for a password
+- 'secret set -' reads the validator mnemonic from stdin (hidden when typed), so it never shows in the process list;
+the mnemonic is checked with the bip39 package of @mainsail/core and written as `mainsail config:forger:bip39` does
 
 ### 5.0
 - ported to the Mainsail testnet (branch ark-ms-test): pnpm install of the pre-built @mainsail/core@rc, network config and

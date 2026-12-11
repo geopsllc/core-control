@@ -55,6 +55,12 @@ core_version () {
 
 }
 
+core_path () {
+
+  pnpm ls -g --json 2>/dev/null | jq -r --arg p "$package" '.[0].dependencies[$p].path // empty' 2>/dev/null
+
+}
+
 npm_check () {
 
   corever=$(core_version)
@@ -189,6 +195,24 @@ apt_opts=(
   -o Dpkg::Options::=--force-confold
   -o DPkg::Lock::Timeout=600
 )
+
+need_sudo () {
+
+  # Root for a step that needs it ($1): sudo without a password (NOPASSWD or
+  # cached), or its prompt on a terminal. Unattended (no terminal) it stops with
+  # one line instead of waiting for a password nobody can type.
+  sudo -n true > /dev/null 2>&1 && return 0
+
+  if ( : < /dev/tty ) > /dev/null 2>&1; then
+    sudo -v && return 0
+    echo -e "\n${red}sudo failed: $1 needs root.${nc}\n"
+    exit 1
+  fi
+
+  echo -e "\n${red}$1 needs sudo with a password: run '${cyan}ccontrol $2${red}' in a terminal.${nc}\n"
+  exit 1
+
+}
 
 apt_get () {
 
@@ -486,12 +510,40 @@ secret_clear () {
 
 secret_set () {
 
-  # Validator BIP39 mnemonic (12 or 24 words), written by the Mainsail CLI.
-  mainsail config:forger:bip39 --bip39="$*" > /dev/null 2>&1
+  # Validator BIP39 mnemonic (12 or 24 words): checked with the bip39 package of
+  # @mainsail/core and written to validators.json the way its config:forger:bip39
+  # does, but handed over on stdin so it never shows in the process list.
+  local scrt="$*"
+  local js='
+    const fs = require("fs");
+    const { createRequire } = require("module");
+    const [core, file] = process.argv.slice(1);
+    const { validateMnemonic } = createRequire(fs.realpathSync(core) + "/package.json")("bip39");
+    const bip39 = fs.readFileSync(0, "utf8");
+    if (!validateMnemonic(bip39)) process.exit(1);
+    const validators = JSON.parse(fs.readFileSync(file, "utf8"));
+    validators.secrets = [bip39];
+    fs.writeFileSync(file, JSON.stringify(validators) + "\n");
+  '
 
-  if [ "$(jq -r '.secrets[0] // empty' $data/validators.json 2>/dev/null)" != "$*" ]; then
-    echo -e "\n${red}The validator mnemonic was not accepted (must be a valid BIP39 phrase).${nc}\n"
+  if [[ $# -ne 12 && $# -ne 24 ]] ||
+     ! printf '%s' "$scrt" | node -e "$js" "$(core_path)" "$data/validators.json" > /dev/null 2>&1 ||
+     [ "$(jq -r '.secrets[0] // empty' $data/validators.json 2>/dev/null)" != "$scrt" ]; then
+    echo -e "\n${red}The validator mnemonic was not accepted (must be a valid 12 or 24 word BIP39 phrase).${nc}\n"
     exit 1
+  fi
+
+}
+
+secret_read () {
+
+  # 'secret set -': the mnemonic from stdin, words split on any whitespace.
+  # Read by the shell itself (no command line to see); hidden when typed.
+  if [ -t 0 ]; then
+    read -r -s -a words -p "Validator mnemonic: "
+    echo
+  else
+    read -r -d '' -a words
   fi
 
 }
