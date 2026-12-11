@@ -48,6 +48,13 @@ main () {
       exit 1
     fi
 
+    # Root only to switch Node.js (n and the global npm tools live in /usr/local);
+    # the Core update itself needs none. Checked before anything changes.
+    if [ "$(node_major)" != "$node_version" ]; then
+      node_changed="yes"
+      need_sudo "Updating Node.js to v$node_version" "update core"
+    fi
+
     git pull > /dev/null 2>&1
 
     if [ "$?" != "0" ]; then
@@ -62,9 +69,7 @@ main () {
 
     sysinfo
 
-    if [ "$(node_major)" != "$node_version" ]; then
-      sudo -v
-      node_changed="yes"
+    if [ "$node_changed" = "yes" ]; then
       node_setup & spin "Updating Node.js to v$node_version"
     fi
 
@@ -179,17 +184,19 @@ main () {
 
     logs $2
 
-  elif [[ ( "$1" = "secret" ) && ( ( "$2" = "set" && ! -z "${14}" && -z "${15}" ) || ( "$2" = "set" && ! -z "${26}" && -z "${27}" ) || ( "$2" = "clear" && -z "$3" ) ) ]]; then
+  elif [[ ( "$1" = "secret" ) && ( ( "$2" = "set" && "$3" = "-" && -z "$4" ) || ( "$2" = "set" && ! -z "${14}" && -z "${15}" ) || ( "$2" = "set" && ! -z "${26}" && -z "${27}" ) || ( "$2" = "clear" && -z "$3" ) ) ]]; then
 
     if [[ ! -d $data || ! -d $core ]]; then
       echo -e "\n${red}Core not installed. Please install first.${nc}\n"
       exit 1
     fi
 
-    if [[ "$2" = "set" && -z "${15}" ]]; then
-      secret_set12 $3 $4 $5 $6 $7 $8 $9 ${10} ${11} ${12} ${13} ${14}
-    elif [[ "$2" = "set" && -z "${27}" ]]; then
-      secret_set24 $3 $4 $5 $6 $7 $8 $9 ${10} ${11} ${12} ${13} ${14} ${15} ${16} ${17} ${18} ${19} ${20} ${21} ${22} ${23} ${24} ${25} ${26}
+    if [[ "$2" = "set" && "$3" = "-" ]]; then
+      secret_read
+      secret_set "${words[@]}"
+    elif [ "$2" = "set" ]; then
+      shift 2
+      secret_set "$@"
     else
       secret_clear
     fi

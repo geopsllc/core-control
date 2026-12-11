@@ -286,6 +286,24 @@ apt_opts=(
   -o DPkg::Lock::Timeout=600
 )
 
+need_sudo () {
+
+  # Root for a step that needs it ($1): sudo without a password (NOPASSWD or
+  # cached), or its prompt on a terminal. Unattended (no terminal) it stops with
+  # one line instead of waiting for a password nobody can type.
+  sudo -n true > /dev/null 2>&1 && return 0
+
+  if ( : < /dev/tty ) > /dev/null 2>&1; then
+    sudo -v && return 0
+    echo -e "\n${red}sudo failed: $1 needs root.${nc}\n"
+    exit 1
+  fi
+
+  echo -e "\n${red}$1 needs sudo with a password: run '${cyan}ccontrol $2${red}' in a terminal.${nc}\n"
+  exit 1
+
+}
+
 apt_get () {
 
   # sysupdate sets apt_bin/apt_tty for apt's colors and progress bar on a terminal.
@@ -535,19 +553,30 @@ secret_clear () {
 
 }
 
-secret_set12 () {
+secret_set () {
 
-  local scrt="$1 $2 $3 $4 $5 $6 $7 $8 $9 ${10} ${11} ${12}"
-  jq --arg scrt "$scrt" '.secrets = [$scrt]' $config/delegates.json > delegates.tmp
+  # Delegate secret (12 or 24 words), handed to jq on stdin so it never shows
+  # in the process list.
+  if [[ $# -ne 12 && $# -ne 24 ]]; then
+    echo -e "\n${red}The delegate secret must be 12 or 24 words.${nc}\n"
+    exit 1
+  fi
+
+  printf '%s' "$*" | jq --rawfile scrt /dev/stdin '.secrets = [$scrt]' $config/delegates.json > delegates.tmp &&
   mv delegates.tmp $config/delegates.json
 
 }
 
-secret_set24 () {
+secret_read () {
 
-  local scrt="$1 $2 $3 $4 $5 $6 $7 $8 $9 ${10} ${11} ${12} ${13} ${14} ${15} ${16} ${17} ${18} ${19} ${20} ${21} ${22} ${23} ${24}"
-  jq --arg scrt "$scrt" '.secrets = [$scrt]' $config/delegates.json > delegates.tmp
-  mv delegates.tmp $config/delegates.json
+  # 'secret set -': the secret from stdin, words split on any whitespace.
+  # Read by the shell itself (no command line to see); hidden when typed.
+  if [ -t 0 ]; then
+    read -r -s -a words -p "Delegate secret: "
+    echo
+  else
+    read -r -d '' -a words
+  fi
 
 }
 
