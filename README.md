@@ -51,6 +51,9 @@ using: ccontrol arg1 [arg2]. It also has autocomplete functionality for all poss
 If you're running a validator and/or have custom settings, you should add them again.
 - Using the 'database clear' arguments will stop Mainsail, wipe its chain data, and start it again if it was online.
 The node then starts over from the testnet snapshot.
+- Ports 4000 (P2P) and 4007 (transaction pool API) must be reachable from the internet, in ufw and in any provider or
+router firewall: since rc.10, peers drop a node whose transaction pool API doesn't answer, and it then misses its blocks.
+'status' warns when the node stops committing blocks and can't find peers.
 - When the testnet is reset (a new genesis block, as for rc.10), 'update core' moves the node over: it clears the chain data
 and publishes the new config and snapshot, keeping your validator key and .env. Registrations don't carry over to a new
 testnet, so register your validator's BLS key again (rc.10 requires a proof of possession).
@@ -58,6 +61,10 @@ testnet, so register your validator's BLS key again (rc.10 requires a proof of p
 - Do not run as root!
 
 ## Changelog
+
+### 5.3
+- README: ports 4000 and 4007 must be open to the internet (rc.10 peers check the transaction pool API)
+- 'status' warns when the node stops committing blocks and can't find peers
 
 ### 5.2
 - 'update core' moves a node to a reset testnet (as for rc.10, new genesis): stops Mainsail, updates it, clears the chain

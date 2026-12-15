@@ -139,8 +139,29 @@ status () {
 
   if online; then
     echo -e "status: ${green}online${nc}\n"
+    sync_check
   else
     echo -e "status: ${red}offline${nc}\n"
+  fi
+
+}
+
+sync_check () {
+
+  # rc.10 peers keep a node only if its P2P port (4000) and transaction pool
+  # API port (4007) answer from the internet; otherwise it gets no live
+  # consensus messages and only catches up in bursts, missing its blocks.
+  local log=$HOME/.pm2/logs/$name-out.log
+  [ -f "$log" ] || return 0
+
+  local last=$(grep "Committed block" "$log" | tail -n1 | sed -E 's/^.*\[([0-9-]+ [0-9:]+)\.[0-9]+\].*/\1/')
+  [ -n "$last" ] || return 0
+
+  local age=$(( $(date +%s) - $(date -d "$last" +%s 2>/dev/null || echo 0) ))
+
+  if [ $age -gt 60 ] && tail -n 200 "$log" | grep -q "Couldn't find enough peers"; then
+    echo -e "${red}No block committed for ${age}s and peers are missing: make sure ports ${p2p_port} (P2P) and${nc}"
+    echo -e "${red}${txpool_port} (transaction pool API) are open to the internet (ufw and any provider firewall).${nc}\n"
   fi
 
 }
