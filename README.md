@@ -51,10 +51,18 @@ using: ccontrol arg1 [arg2]. It also has autocomplete functionality for all poss
 If you're running a validator and/or have custom settings, you should add them again.
 - Using the 'database clear' arguments will stop Mainsail, wipe its chain data, and start it again if it was online.
 The node then starts over from the testnet snapshot.
+- When the testnet is reset (a new genesis block, as for rc.10), 'update core' moves the node over: it clears the chain data
+and publishes the new config and snapshot, keeping your validator key and .env. Registrations don't carry over to a new
+testnet, so register your validator's BLS key again (rc.10 requires a proof of possession).
 - The Mainsail public API server (`@mainsail/api` with PostgreSQL) is not installed.
 - Do not run as root!
 
 ## Changelog
+
+### 5.2
+- 'update core' moves a node to a reset testnet (as for rc.10, new genesis): stops Mainsail, updates it, clears the chain
+data, publishes the new config and snapshot, keeps the validator key and .env, and starts it again if it was running
+- 'update check' reports a reset testnet as stale ("testnet reset: new genesis")
 
 ### 5.1
 - 'update core' asks for sudo only to switch Node.js, so an update without a Node.js change runs unattended; without a

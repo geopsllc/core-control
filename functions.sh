@@ -61,6 +61,21 @@ core_path () {
 
 }
 
+genesis_check () {
+
+  # The network was reset (a new testnet, as for rc.10) when the published
+  # genesis block differs from ours. Unknown (no network) counts as no reset.
+  local here=$(jq -r '.genesisBlock.block.hash // empty' $data/crypto.json 2>/dev/null)
+  local there=$(curl -fsSL "$netconfig/crypto.json" 2>/dev/null | jq -r '.genesisBlock.block.hash // empty' 2>/dev/null)
+
+  if [[ -n "$there" && "$there" != "$here" ]]; then
+    network_reset="yes"
+  else
+    network_reset="no"
+  fi
+
+}
+
 npm_check () {
 
   corever=$(core_version)
@@ -331,11 +346,15 @@ add_core () {
 publish_config () {
 
   # Network config and snapshot from ArkEcosystem/mainsail-network-config.
+  # $1 = keep: replace app/crypto/peers and the snapshot but keep .env and
+  # validators.json (the validator key); otherwise start from defaults.
+  local mode="--reset"
+  [ "$1" = "keep" ] && mode=""
   local snap=$(curl -fsSL -H "Accept: application/vnd.github+json" "$netapi" | jq -r '.[] | select(.name | endswith(".compressed")) | .download_url' | head -n1)
 
   [ -n "$snap" ] || return 1
 
-  mainsail config:publish:custom --app="$netconfig/app.json" --peers="$netconfig/peers.json" --crypto="$netconfig/crypto.json" --snapshot="$snap" --reset --overwrite > /dev/null 2>&1 || return 1
+  mainsail config:publish:custom --app="$netconfig/app.json" --peers="$netconfig/peers.json" --crypto="$netconfig/crypto.json" --snapshot="$snap" $mode --overwrite > /dev/null 2>&1 || return 1
 
   mainsail env:set --key=MAINSAIL_P2P_HOST --value=0.0.0.0 > /dev/null 2>&1
   mainsail env:set --key=MAINSAIL_P2P_PORT --value=$p2p_port > /dev/null 2>&1
@@ -573,16 +592,29 @@ update_info () {
   if installed; then
 
     npm_check
+    genesis_check
 
     echo -e -n "${cyan}mainsail${nc} v${cyan}${corever}${nc} remote ($channel): v${cyan}${npmver}${nc} status: "
 
-    if [ "$up2date" = "yes" ]; then
+    if [ "$network_reset" = "yes" ]; then
+      echo -e "${red}stale${nc} (testnet reset: new genesis)\n"
+    elif [ "$up2date" = "yes" ]; then
       echo -e "${green}current${nc}\n"
     else
       echo -e "${red}stale${nc}\n"
     fi
 
   fi
+
+}
+
+migrate_network () {
+
+  # Move to a reset network, as in ARK's update steps: chain data cleared, new
+  # config and snapshot published. The validator key and .env stay.
+  mainsail env:paths:clear --data > /dev/null 2>&1
+  rm -f $data/snapshot/*.compressed > /dev/null 2>&1
+  publish_config keep
 
 }
 
