@@ -51,13 +51,12 @@ main () {
     fi
 
     npm_check
-    genesis_check
 
     if [ "$(node_major)" != "$node_version" ]; then
       node_changed="yes"
     fi
 
-    if [[ "$up2date" = "yes" && "$node_changed" != "yes" && "$network_reset" != "yes" ]]; then
+    if [[ "$up2date" = "yes" && "$node_changed" != "yes" ]]; then
       echo -e "Already up-to-date."
       exit 1
     fi
@@ -74,39 +73,7 @@ main () {
       node_setup & spin "Updating Node.js to v$node_version" || exit 1
     fi
 
-    if [ "$network_reset" = "yes" ]; then
-
-      # A reset network can't be joined with the old chain data: stop, update,
-      # wipe the data and publish the new config and snapshot, then start again
-      # if it was running. The validator key and .env are kept.
-      local was_online="no"
-      online && was_online="yes"
-
-      echo -e "${red}The Mainsail testnet was reset (new genesis): the chain data will be replaced.${nc}"
-      stop > /dev/null 2>&1
-
-      update & spin "Updating Mainsail" || exit 1
-      migrate_network & spin "Moving to the new testnet" "\n" || exit 1
-
-      if [ "$was_online" = "yes" ]; then
-        start > /dev/null 2>&1
-        echo -e "${green}Mainsail started on the new testnet; it syncs from the new snapshot.${nc}"
-      else
-        echo -e "${cyan}Start Mainsail with '${nc}ccontrol start${cyan}' when ready.${nc}"
-      fi
-
-      if [ "$(jq -r '.secrets | length' $data/validators.json 2>/dev/null)" = "1" ]; then
-        echo -e "${red}Your validator key is kept, but registrations don't carry over: register its BLS key again${nc}"
-        echo -e "${red}on the new testnet (ARK Vault: Register Validator). It needs a proof of possession now.${nc}\n"
-      else
-        echo
-      fi
-
-    else
-
-      update & spin "Updating Mainsail" "\n" || exit 1
-
-    fi
+    update & spin "Updating Mainsail" "\n" || exit 1
 
   elif [[ ( "$1" = "remove" ) && ( "$2" = "core" || -z "$2" ) && ( -z "$3" ) ]]; then
 

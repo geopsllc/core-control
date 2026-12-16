@@ -54,13 +54,13 @@ The node then starts over from the testnet snapshot.
 - Ports 4000 (P2P) and 4007 (transaction pool API) must be reachable from the internet, in ufw and in any provider or
 router firewall: since rc.10, peers drop a node whose transaction pool API doesn't answer, and it then misses its blocks.
 'status' warns when the node stops committing blocks and can't find peers.
-- When the testnet is reset (a new genesis block, as for rc.10), 'update core' moves the node over: it clears the chain data
-and publishes the new config and snapshot, keeping your validator key and .env. Registrations don't carry over to a new
-testnet, so register your validator's BLS key again (rc.10 requires a proof of possession).
 - The Mainsail public API server (`@mainsail/api` with PostgreSQL) is not installed.
 - Do not run as root!
 
 ## Changelog
+
+### 5.4
+- removed the one-time rc.10 testnet reset migration from 'update core' and 'update check'
 
 ### 5.3
 - README: ports 4000 and 4007 must be open to the internet (rc.10 peers check the transaction pool API)
