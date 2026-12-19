@@ -52,6 +52,13 @@ The end result is that your node will start syncing from 0.
 
 ## Changelog
 
+### 4.3
+- 'update core' also switches Node.js when Core's source is already current (and rebuilds Core for it)
+- the Node.js step no longer reports a failure when pm2 was installed outside npm; if the switch really fails, the
+update stops before changing Core
+- Node.js is switched before the source is pulled, and an update that fails or is interrupted is built again by the next
+'update core' instead of counting as up-to-date
+
 ### 4.2
 - 'update core' asks for sudo only to switch Node.js, so an update without a Node.js change runs unattended; without a
 terminal it stops with one line, before changing anything, instead of waiting for a password

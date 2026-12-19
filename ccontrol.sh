@@ -43,16 +43,35 @@ main () {
     cd $core > /dev/null 2>&1
     git_check
 
-    if [ "$up2date" = "yes" ]; then
+    if [ "$(node_major)" != "$node_version" ]; then
+      node_changed="yes"
+    fi
+
+    # A Node.js switch rebuilds Core even if its source is current: the native
+    # modules are built for the Node.js they were installed with. So does an
+    # earlier update that didn't finish ($pending): its source may be current
+    # already, but the build isn't.
+    local pending="$core/.git/ccontrol-update-pending"
+
+    if [[ "$up2date" = "yes" && "$node_changed" != "yes" && ! -f "$pending" ]]; then
       echo -e "Already up-to-date."
       exit 1
     fi
 
     # Root only to switch Node.js (n and the global npm tools live in /usr/local);
     # the Core update itself needs none. Checked before anything changes.
-    if [ "$(node_major)" != "$node_version" ]; then
-      node_changed="yes"
+    if [ "$node_changed" = "yes" ]; then
       need_sudo "Updating Node.js to v$node_version" "update core"
+    fi
+
+    sysinfo
+    touch "$pending"
+
+    if [ "$node_changed" = "yes" ]; then
+      if ! { node_setup & spin "Updating Node.js to v$node_version"; }; then
+        echo -e "${red}Core was not changed. Check 'node -v' and 'which -a node', then try again.${nc}\n"
+        exit 1
+      fi
     fi
 
     git pull > /dev/null 2>&1
@@ -67,13 +86,12 @@ main () {
       exit 1
     fi
 
-    sysinfo
-
-    if [ "$node_changed" = "yes" ]; then
-      node_setup & spin "Updating Node.js to v$node_version"
+    if ! { update & spin "Updating Core" "\n"; }; then
+      echo -e "${red}The build failed: don't restart Core. Run '${cyan}ccontrol update core${red}' again to retry.${nc}\n"
+      exit 1
     fi
 
-    update & spin "Updating Core" "\n"
+    rm -f "$pending"
 
     # Never restarted here: the restart is timed by hand so the forger doesn't miss a block.
     if [ "$node_changed" = "yes" ]; then
