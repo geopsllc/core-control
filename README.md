@@ -52,6 +52,11 @@ The end result is that your node will start syncing from 0.
 
 ## Changelog
 
+### 4.3
+- 'update core' also switches Node.js when Core is already the latest version (and reinstalls Core for it)
+- the Node.js step no longer reports a failure when pm2 was installed by ARK's own install script; if the switch really
+fails, the update stops before changing Core
+
 ### 4.2
 - 'update core' asks for sudo only to switch Node.js, so an update without a Node.js change runs unattended; without a
 terminal it stops with one line, before changing anything, instead of waiting for a password

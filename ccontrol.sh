@@ -42,22 +42,30 @@ main () {
 
     npm_check
 
-    if [ "$up2date" = "yes" ]; then
+    if [ "$(node_major)" != "$node_version" ]; then
+      node_changed="yes"
+    fi
+
+    # A Node.js switch reinstalls Core even if it's the latest version: its
+    # native modules are built for the Node.js they were installed with.
+    if [[ "$up2date" = "yes" && "$node_changed" != "yes" ]]; then
       echo -e "Already up-to-date."
       exit 1
     fi
 
     # Root only to switch Node.js (n and the global npm tools live in /usr/local);
     # the Core update itself needs none. Checked before anything changes.
-    if [ "$(node_major)" != "$node_version" ]; then
-      node_changed="yes"
+    if [ "$node_changed" = "yes" ]; then
       need_sudo "Updating Node.js to v$node_version" "update core"
     fi
 
     sysinfo
 
     if [ "$node_changed" = "yes" ]; then
-      node_setup & spin "Updating Node.js to v$node_version"
+      if ! { node_setup & spin "Updating Node.js to v$node_version"; }; then
+        echo -e "${red}Core was not changed. Check 'node -v' and 'which -a node', then try again.${nc}\n"
+        exit 1
+      fi
     fi
 
     update & spin "Updating Core" "\n"

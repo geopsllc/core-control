@@ -336,7 +336,13 @@ node_major () {
 node_setup () {
 
   # Install Node.js $node_version with n (bootstrapping n itself if missing),
-  # then the global tools Core needs: n, pm2, yarn (classic) and lerna.
+  # then the global tools Core needs: n, pm2, yarn (classic) and lerna. A tool
+  # installed another way (ARK's install script puts pm2 there with yarn, yarn
+  # with apt) is left alone: npm refuses to overwrite it.
+  # Fails only if Node.js $node_version isn't the one in use afterwards or a
+  # tool is missing.
+  local tool root
+
   if command -v n > /dev/null 2>&1; then
     sudo n $node_version > /dev/null 2>&1
   else
@@ -344,7 +350,17 @@ node_setup () {
   fi
 
   hash -r
-  sudo npm install -g n pm2 yarn lerna > /dev/null 2>&1
+  [ "$(node_major)" = "$node_version" ] || return 1
+
+  root=$(sudo npm root -g 2>/dev/null)
+
+  for tool in n pm2 yarn lerna; do
+    if [ -d "$root/$tool" ] || ! command -v $tool > /dev/null 2>&1; then
+      sudo npm install -g $tool > /dev/null 2>&1
+    fi
+    hash -r
+    command -v $tool > /dev/null 2>&1 || return 1
+  done
 
 }
 
