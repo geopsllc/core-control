@@ -180,14 +180,39 @@ restart_safe () {
     return 1
   fi
 
-  echo -e "\n${cyan}Waiting for a gap long enough to restart (Ctrl+C cancels, nothing is changed yet)${nc}\n"
+  echo -e "\n${cyan}Waiting for a gap long enough to restart (Ctrl+C cancels the restart)${nc}\n"
   slots wait || return 1
 
   local start=$(date +%s%3N)
-  restart all & spin "Restarting Core" || return 1
+  restart all & spin "Restarting Core" || return 2
   echo -e "\n${cyan}Core is starting (Ctrl+C only stops watching)${nc}\n"
-  slots recover "$start" || return 1
+  slots recover "$start" || return 2
   echo -e "\n${green}All Done!${nc}\n"
+
+}
+
+restart_updated () {
+
+  # After 'update core': load the new version with a safe restart. A relay on its
+  # own has no forging slot to protect.
+  local fstatus=$(pm2status "${name}-forger" | awk '{print $4}')
+  local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
+
+  if [[ "$rstatus" != "online" && "$fstatus" != "online" ]]; then
+    echo -e "${green}Core updated.${nc} It isn't running: start it with '${cyan}ccontrol start${nc}'.\n"
+    return 0
+  fi
+
+  if [[ "$rstatus" = "online" && "$fstatus" != "online" ]]; then
+    restart relay & spin "Restarting the relay (no forger running)" "\n" || return 2
+    return 0
+  fi
+
+  # 1 = it was not restarted, 2 = it was, but isn't live again yet.
+  local rc=0
+  restart_safe || rc=$?
+  [ $rc -eq 1 ] && echo -e "${red}Core updated, but not restarted. When ready, run '${cyan}ccontrol restart safe${red}' (or '${cyan}ccontrol restart${red}' to do it at once).${nc}\n"
+  return $rc
 
 }
 

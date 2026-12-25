@@ -31,8 +31,8 @@ This is a Streamlined CLI-Based Core v3 Management Tool.
 - For start/restart/stop/status/logs you can skip the 'all' argument as it's the default.
 - For install/remove you can skip the 'core' argument as it's the default.
 - For update you can skip the 'check' argument as it's the default.
-- 'update core' never restarts Core: restart it yourself with 'ccontrol restart' when the timing suits
-your forger. That restart also moves Core to a new Node.js version; other pm2 apps are not touched.
+- 'update core' ends with a 'restart safe' if the update succeeded (a relay without a forger restarts at once). Ctrl+C while
+it waits skips only the restart. That restart also moves Core to a new Node.js version; other pm2 apps are not touched.
 - 'restart safe' waits until your validator's next slot is at least 6 minutes away (restart_gap in project.conf), restarts
 the relay and forger, and reports when the node is live again. 'restart safe dry' only shows the next slots. A late vote
 change can still move a slot.
@@ -55,6 +55,9 @@ The end result is that your node will start syncing from 0.
 - Do not run as root!
 
 ## Changelog
+
+### 4.5
+- 'update core' restarts Core with 'restart safe' after a successful update
 
 ### 4.4
 - 'restart safe' restarts Core only when the next forging slot is far enough away, calculated from the round order;

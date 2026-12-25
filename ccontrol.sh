@@ -93,12 +93,7 @@ main () {
 
     rm -f "$pending"
 
-    # Never restarted here: the restart is timed by hand so the forger doesn't miss a block.
-    if [ "$node_changed" = "yes" ]; then
-      echo -e "${red}Core updated and Node.js switched to v$node_version. When ready, run '${cyan}ccontrol restart${red}' to load both.${nc}\n"
-    else
-      echo -e "${red}Core updated. When ready, run '${cyan}ccontrol restart${red}' to load it.${nc}\n"
-    fi
+    restart_updated || exit 1
 
   elif [[ ( "$1" = "remove" ) && ( "$2" = "core" || -z "$2" ) && ( -z "$3" ) ]]; then
 
