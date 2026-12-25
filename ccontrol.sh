@@ -156,6 +156,19 @@ main () {
 
     echo -e "\n${green}All Done!${nc}\n"
 
+  elif [[ ( "$1" = "restart" ) && ( "$2" = "safe" ) && ( "$3" = "dry" || -z "$3" ) && ( -z "$4" ) ]]; then
+
+    if [[ ! -d $data || ! -d $core ]]; then
+      echo -e "\n${red}Core not installed. Please install first.${nc}\n"
+      exit 1
+    fi
+
+    if [ "$3" = "dry" ]; then
+      slots plan || exit 1
+    else
+      restart_safe || exit 1
+    fi
+
   elif [[ ( "$1" = "stop" ) && ( "$2" = "relay" || "$2" = "forger" || "$2" = "all" || -z "$2" ) && ( -z "$3" ) ]]; then
 
     if [[ ! -d $data || ! -d $core ]]; then

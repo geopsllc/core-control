@@ -12,6 +12,7 @@ wrong_arguments () {
   echo -e "| secret   | set / clear                  | Delegate Secret Set / Clear        |"
   echo -e "| start    | relay / forger / all         | Start Core Services                |"
   echo -e "| restart  | relay / forger / all         | Restart Core Services              |"
+  echo -e "| restart  | safe [dry]                   | Restart Between Forging Slots      |"
   echo -e "| stop     | relay / forger / all         | Stop Core Services                 |"
   echo -e "| status   | relay / forger / all         | Show Core Services Status          |"
   echo -e "| logs     | relay / forger / all         | Show Core Logs                     |"
@@ -153,6 +154,40 @@ restart () {
     fi
 
   fi
+
+}
+
+slots () {
+
+  # slots.js with this node's settings (plan, wait or recover, see there).
+  local crypto="$core/packages/crypto"
+  [ -d "$crypto" ] || crypto="$core/crypto"
+
+  API_PORT="$api_port" CONFIG_DIR="$config" CRYPTO_PATH="$crypto" RESTART_GAP="$restart_gap" \
+    LOGS="$HOME/.pm2/logs/$name" node "$basedir/slots.js" "$@"
+
+}
+
+restart_safe () {
+
+  # Restart relay and forger only when the next forging slot is far enough away
+  # ($restart_gap), then wait until the node is live again.
+  local fstatus=$(pm2status "${name}-forger" | awk '{print $4}')
+  local rstatus=$(pm2status "${name}-relay" | awk '{print $4}')
+
+  if [[ "$rstatus" != "online" || "$fstatus" != "online" ]]; then
+    echo -e "\n${red}Relay and forger must both be running. Use '${cyan}ccontrol restart${red}' or '${cyan}ccontrol start${red}' instead.${nc}\n"
+    return 1
+  fi
+
+  echo -e "\n${cyan}Waiting for a gap long enough to restart (Ctrl+C cancels, nothing is changed yet)${nc}\n"
+  slots wait || return 1
+
+  local start=$(date +%s%3N)
+  restart all & spin "Restarting Core" || return 1
+  echo -e "\n${cyan}Core is starting (Ctrl+C only stops watching)${nc}\n"
+  slots recover "$start" || return 1
+  echo -e "\n${green}All Done!${nc}\n"
 
 }
 

@@ -16,6 +16,7 @@ cd core-control
 | `secret` | `set`/`clear` | Delegate Secret Set / Clear |
 | `start` | `relay`/`forger`/`all` | Start Core Services |
 | `restart` | `relay`/`forger`/`all` | Restart Core Services |
+| `restart` | `safe [dry]` | Restart Between Forging Slots |
 | `stop` | `relay`/`forger`/`all` | Stop Core Services |
 | `status` | `relay`/`forger`/`all` | Show Core Services Status |
 | `logs` | `relay`/`forger`/`all` | Show Core Logs |
@@ -32,6 +33,9 @@ This is a Streamlined CLI-Based Core v3 Management Tool.
 - For update you can skip the 'check' argument as it's the default.
 - 'update core' never restarts Core: restart it yourself with 'ccontrol restart' when the timing suits
 your forger. That restart also moves Core to a new Node.js version; other pm2 apps are not touched.
+- 'restart safe' waits until your validator's next slot is at least 6 minutes away (restart_gap in project.conf), restarts
+the relay and forger, and reports when the node is live again. 'restart safe dry' only shows the next slots. A late vote
+change can still move a slot.
 - For system you can skip the 'info' argument as it's the default.
 - 'system update' is the same unattended upgrade as [sysup](https://github.com/geopsllc/sysup): no prompts, existing config
 files kept, interrupted dpkg runs recovered, apt colors and progress bar in a terminal, and a note at the end if a reboot is needed. It skips refreshing the package lists
@@ -51,6 +55,10 @@ The end result is that your node will start syncing from 0.
 - Do not run as root!
 
 ## Changelog
+
+### 4.4
+- 'restart safe' restarts Core only when the next forging slot is far enough away, calculated from the round order;
+'restart safe dry' shows the next slots without restarting
 
 ### 4.3
 - 'update core' also switches Node.js when Core's source is already current (and rebuilds Core for it)
