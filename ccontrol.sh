@@ -110,6 +110,19 @@ main () {
       echo -e "\n${green}All Done!${nc}\n"
     fi
 
+  elif [[ ( "$1" = "restart" ) && ( "$2" = "safe" ) && ( "$3" = "dry" || -z "$3" ) && ( -z "$4" ) ]]; then
+
+    if ! installed; then
+      echo -e "\n${red}Mainsail not installed. Please install first.${nc}\n"
+      exit 1
+    fi
+
+    if [ "$3" = "dry" ]; then
+      slots plan || exit 1
+    else
+      restart_safe || exit 1
+    fi
+
   elif [[ ( "$1" = "system" ) && ( "$2" = "info" || -z "$2" ) && ( -z "$3" ) ]]; then
 
     sysinfo

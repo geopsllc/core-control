@@ -12,6 +12,7 @@ wrong_arguments () {
   echo -e "| secret   | set / clear                  | Validator Secret Set / Clear       |"
   echo -e "| start    |                              | Start Mainsail                     |"
   echo -e "| restart  |                              | Restart Mainsail                   |"
+  echo -e "| restart  | safe [dry]                   | Restart Between Proposer Turns     |"
   echo -e "| stop     |                              | Stop Mainsail                      |"
   echo -e "| status   |                              | Show Mainsail Status               |"
   echo -e "| logs     |                              | Show Mainsail Logs                 |"
@@ -103,6 +104,35 @@ restart () {
   else
     echo -e "\n${red}Mainsail not running. Skipping...${nc}"
   fi
+
+}
+
+slots () {
+
+  # slots.js with this node's settings (plan, wait or recover, see there).
+  CORE_PATH="$(core_path)" DATA_DIR="$data" EVM_PORT="$evm_port" RESTART_GAP="$restart_gap" \
+    LOG="$HOME/.pm2/logs/$name-out.log" node "$basedir/slots.js" "$@"
+
+}
+
+restart_safe () {
+
+  # Restart only when this node has no proposer turn for a while ($restart_gap),
+  # then wait until it's live again.
+  if ! online; then
+    echo -e "\n${red}Mainsail is not running. Use '${cyan}ccontrol start${red}' instead.${nc}\n"
+    return 1
+  fi
+
+  echo -e "\n${cyan}Looking for a safe moment to restart (Ctrl+C cancels, nothing is changed yet)${nc}\n"
+  slots wait || return 1
+
+  local begin=$(date +%s%3N)
+  local offset=$(stat -c %s "$HOME/.pm2/logs/$name-out.log")
+  restart & spin "Restarting Mainsail" || return 1
+
+  slots recover "$begin" "$offset" || return 1
+  echo -e "\n${green}All Done!${nc}\n"
 
 }
 

@@ -24,6 +24,9 @@ ccontrol_completions () {
       "secret")
         COMPREPLY=( $(compgen -W "set clear" -- $cur) )
         ;;
+      "restart")
+        COMPREPLY=( $(compgen -W "safe" -- $cur) )
+        ;;
       "system")
         COMPREPLY=( $(compgen -W "info update" -- $cur) )
         ;;
@@ -36,6 +39,8 @@ ccontrol_completions () {
       *)
         ;;
     esac
+  elif [[ $COMP_CWORD -eq 3 && "${COMP_WORDS[1]}" = "restart" && "$prev" = "safe" ]]; then
+    COMPREPLY=( $(compgen -W "dry" -- $cur) )
   elif [[ $COMP_CWORD -eq 3 && "${COMP_WORDS[1]}" = "system" && "$prev" = "update" ]]; then
     COMPREPLY=( $(compgen -W "force" -- $cur) )
   fi

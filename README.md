@@ -16,6 +16,7 @@ cd core-control
 | `secret` | `set`/`clear` | Validator Secret Set / Clear |
 | `start` | | Start Mainsail |
 | `restart` | | Restart Mainsail |
+| `restart` | `safe [dry]` | Restart Between Proposer Turns |
 | `stop` | | Stop Mainsail |
 | `status` | | Show Mainsail Status |
 | `logs` | | Show Mainsail Logs |
@@ -47,6 +48,8 @@ mnemonic from stdin (e.g. `ccontrol secret set - < file`), or asks for it withou
 for a relay-only node. If Mainsail is running, it is restarted to apply the change.
 - The script adds an alias named 'ccontrol' on first run. On your next shell login you'll be able to call the script from anywhere
 using: ccontrol arg1 [arg2]. It also has autocomplete functionality for all possible arguments.
+- 'restart safe' waits until your validator has no turn for the next minute and the round has that long left (restart_gap
+in project.conf), restarts Mainsail, and reports when the node is live again. 'restart safe dry' only shows the next turn.
 - Using the 'config reset' arguments will stop Mainsail, delete your existing configs and publish the testnet defaults again.
 If you're running a validator and/or have custom settings, you should add them again.
 - Using the 'database clear' arguments will stop Mainsail, wipe its chain data, and start it again if it was online.
@@ -58,6 +61,10 @@ router firewall: since rc.10, peers drop a node whose transaction pool API doesn
 - Do not run as root!
 
 ## Changelog
+
+### 5.5
+- 'restart safe' restarts Mainsail only when your validator has no proposer turn coming up; 'restart safe dry' shows the
+next turn without restarting
 
 ### 5.4
 - removed the one-time rc.10 testnet reset migration from 'update core' and 'update check'
