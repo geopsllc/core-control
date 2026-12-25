@@ -124,15 +124,39 @@ restart_safe () {
     return 1
   fi
 
-  echo -e "\n${cyan}Looking for a safe moment to restart (Ctrl+C cancels, nothing is changed yet)${nc}\n"
+  echo -e "\n${cyan}Looking for a safe moment to restart (Ctrl+C cancels the restart)${nc}\n"
   slots wait || return 1
 
   local begin=$(date +%s%3N)
   local offset=$(stat -c %s "$HOME/.pm2/logs/$name-out.log")
-  restart & spin "Restarting Mainsail" || return 1
+  restart & spin "Restarting Mainsail" || return 2
 
-  slots recover "$begin" "$offset" || return 1
+  slots recover "$begin" "$offset" || return 2
   echo -e "\n${green}All Done!${nc}\n"
+
+}
+
+restart_updated () {
+
+  # After 'update core': load the new version with a safe restart. Only the
+  # mainsail process: other apps in pm2 are left alone. n replaces
+  # /usr/local/bin/node in place, so the restart picks up the new Node.js.
+  if ! online; then
+    echo -e "${green}Mainsail updated.${nc} It isn't running: start it with '${cyan}ccontrol start${nc}'.\n"
+    return 0
+  fi
+
+  # A relay has no proposer turn to protect.
+  if [ -z "$(jq -r '.secrets[0] // empty' "$data/validators.json" 2>/dev/null)" ]; then
+    restart & spin "Restarting Mainsail (no validator on this node)" "\n" || return 2
+    return 0
+  fi
+
+  # 1 = it was not restarted, 2 = it was, but isn't live again yet.
+  local rc=0
+  restart_safe || rc=$?
+  [ $rc -eq 1 ] && echo -e "${red}Mainsail updated, but not restarted. When ready, run '${cyan}ccontrol restart safe${red}' (or '${cyan}ccontrol restart${red}' to do it at once).${nc}\n"
+  return $rc
 
 }
 
@@ -416,12 +440,7 @@ update () {
 
   add_core || return 1
   pnpm store prune > /dev/null 2>&1
-
-  # Only the mainsail process: other apps in pm2 are left alone. n replaces
-  # /usr/local/bin/node in place, so the restart picks up the new Node.js.
-  if online; then
-    pm2 restart $name > /dev/null 2>&1
-  fi
+  return 0
 
 }
 

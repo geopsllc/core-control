@@ -45,7 +45,10 @@ main () {
 
   elif [[ ( "$1" = "update" ) && ( "$2" = "core" ) && ( -z "$3" ) ]]; then
 
-    if ! installed; then
+    # Left by an update that didn't finish: Mainsail may be gone.
+    local pending="$data/.ccontrol-update-pending"
+
+    if ! installed && [ ! -f "$pending" ]; then
       echo -e "\n${red}Mainsail not installed. Please install first.${nc}\n"
       exit 1
     fi
@@ -56,7 +59,7 @@ main () {
       node_changed="yes"
     fi
 
-    if [[ "$up2date" = "yes" && "$node_changed" != "yes" ]]; then
+    if [[ "$up2date" = "yes" && "$node_changed" != "yes" && ! -f "$pending" ]]; then
       echo -e "Already up-to-date."
       exit 1
     fi
@@ -73,7 +76,15 @@ main () {
       node_setup & spin "Updating Node.js to v$node_version" || exit 1
     fi
 
-    update & spin "Updating Mainsail" "\n" || exit 1
+    touch "$pending"
+
+    if ! { update & spin "Updating Mainsail" "\n"; }; then
+      echo -e "${red}The install failed: don't restart Mainsail. Run '${cyan}ccontrol update core${red}' again to retry.${nc}\n"
+      exit 1
+    fi
+
+    rm -f "$pending"
+    restart_updated || exit 1
 
   elif [[ ( "$1" = "remove" ) && ( "$2" = "core" || -z "$2" ) && ( -z "$3" ) ]]; then
 

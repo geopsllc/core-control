@@ -30,7 +30,7 @@ This is a Streamlined CLI-Based Mainsail Management Tool for the Mainsail testne
 `rc` channel, installed globally with pnpm, plus the testnet config and snapshot from ArkEcosystem/mainsail-network-config.
 - Node.js is managed with `n`, so you can switch versions with `sudo n <version>`; `update core` moves it to the version in
 project.conf, reinstalls Mainsail so its native modules match, and restarts only the mainsail process (other pm2 apps
-are not touched).
+are not touched). It ends with a 'restart safe' if the update succeeded; Ctrl+C while it waits skips only the restart.
 - `update core` asks for sudo only when it has to switch Node.js; otherwise it needs no root and runs unattended (no
 terminal, no prompt). If it needs sudo with a password and there is no terminal, it stops and says so.
 - Requires Ubuntu 22.04 or newer.
@@ -61,6 +61,9 @@ router firewall: since rc.10, peers drop a node whose transaction pool API doesn
 - Do not run as root!
 
 ## Changelog
+
+### 5.6
+- 'update core' restarts Mainsail with 'restart safe' after a successful update; a failed install can be retried
 
 ### 5.5
 - 'restart safe' restarts Mainsail only when your validator has no proposer turn coming up; 'restart safe dry' shows the
