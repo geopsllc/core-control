@@ -357,7 +357,7 @@ const run = { plan, wait, recover }[process.argv[2]];
 
 process.on("SIGINT", () => {
     spinner.clear();
-    console.log(process.argv[2] === "wait" ? "Cancelled, nothing was changed.\n" : "Stopped watching.\n");
+    console.log(process.argv[2] === "wait" ? "Cancelled, not restarted.\n" : "Stopped watching.\n");
     process.exit(130);
 });
 

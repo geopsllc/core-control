@@ -35,7 +35,10 @@ main () {
 
   elif [[ ( "$1" = "update" ) && ( "$2" = "core" ) && ( -z "$3" ) ]]; then
 
-    if [[ ! -d $data || ! -d $core ]]; then
+    # Left by an update that didn't finish: Core may be gone or half installed.
+    local pending="$data/.ccontrol-update-pending"
+
+    if [[ ! -d $data || ( ! -d $core && ! -f "$pending" ) ]]; then
       echo -e "\n${red}Core not installed. Please install first.${nc}\n"
       exit 1
     fi
@@ -48,8 +51,14 @@ main () {
 
     # A Node.js switch reinstalls Core even if it's the latest version: its
     # native modules are built for the Node.js they were installed with.
-    if [[ "$up2date" = "yes" && "$node_changed" != "yes" ]]; then
+    if [[ "$up2date" = "yes" && "$node_changed" != "yes" && ! -f "$pending" ]]; then
       echo -e "Already up-to-date."
+      exit 1
+    fi
+
+    # The update removes the installed Core first, so don't begin without npm.
+    if [ -z "$npmver" ]; then
+      echo -e "\n${red}Can't read the latest Core version from npm. Nothing was changed.${nc}\n"
       exit 1
     fi
 
@@ -68,14 +77,16 @@ main () {
       fi
     fi
 
-    update & spin "Updating Core" "\n"
+    touch "$pending"
 
-    # Never restarted here: the restart is timed by hand so the forger doesn't miss a block.
-    if [ "$node_changed" = "yes" ]; then
-      echo -e "${red}Core updated and Node.js switched to v$node_version. When ready, run '${cyan}ccontrol restart${red}' to load both.${nc}\n"
-    else
-      echo -e "${red}Core updated. When ready, run '${cyan}ccontrol restart${red}' to load it.${nc}\n"
+    if ! { update & spin "Updating Core" "\n"; }; then
+      echo -e "${red}The install failed: don't restart Core. Run '${cyan}ccontrol update core${red}' again to retry.${nc}\n"
+      exit 1
     fi
+
+    rm -f "$pending"
+
+    restart_updated || exit 1
 
   elif [[ ( "$1" = "remove" ) && ( "$2" = "core" || -z "$2" ) && ( -z "$3" ) ]]; then
 
